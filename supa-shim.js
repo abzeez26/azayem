@@ -261,7 +261,7 @@
       try { const d = await fetchDoc(path); for (const L of set) L.cb(docSnap(path, d)); } catch (e) { }
     }
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started) resyncAll(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started){ resyncAll(); if (vCache) refreshVirtual(0); } });
   window.addEventListener('online', () => { if (started) resyncAll(); });
 
   function docRef(path) {
@@ -303,7 +303,127 @@
       async get() { const rows = await fetchCol(col); const docs = [...rows.entries()].map(([p, d]) => docSnap(p, d)); return { docs, size: docs.length, empty: !docs.length }; }
     };
   }
-  const db = { collection: colRef, doc: docRef };
+  // ---------- المواجيب: جداول محمية بدل الجدول العام ----------
+  // wajibBy/<uid>   ← جدول wajibs (الخادم يرجع فقط اللي يحق لك تشوفه)
+  // wajibRecv/<uid> ← جدول wajib_meta + تسجيلات «مسؤول الكشف» في docs
+  const VIRT = { wajibBy: 1, wajibRecv: 1 };
+  const vListeners = { wajibBy: new Set(), wajibRecv: new Set() };
+  let vCache = null, vTimer = null, vLoading = null;
+  async function selectAll(table, cols) {
+    const out = []; let from = 0; const step = 1000;
+    for (;;) {
+      const { data, error } = await sb.from(table).select(cols).range(from, from + step - 1);
+      if (error) throw error;
+      out.push(...data); if (data.length < step) break; from += step;
+    }
+    return out;
+  }
+  async function loadVirtual() {
+    if (vLoading) return vLoading;
+    vLoading = (async () => {
+      const [rows, metas, claims] = await Promise.all([
+        selectAll('wajibs', 'owner,id,event_key,side,data'),
+        selectAll('wajib_meta', 'receiver,wkey,kind,event_key,side,value'),
+        fetchCol('wajibRecv')
+      ]);
+      const by = new Map(), recv = new Map(), rowByKey = new Map();
+      for (const r of rows) {
+        const p = 'wajibBy/' + r.owner; if (!by.has(p)) by.set(p, { items: {} });
+        by.get(p).items[r.id] = r.data; rowByKey.set(r.owner + '|' + r.id, r);
+      }
+      for (const [p, d] of claims) recv.set(p, { items: Object.assign({}, (d && d.items) || {}) });
+      for (const m of metas) {
+        const p = 'wajibRecv/' + m.receiver; if (!recv.has(p)) recv.set(p, { items: {} });
+        recv.get(p).items[(m.kind === 'e' ? 'e~' : '') + m.wkey] = m.value;
+      }
+      vCache = { by, recv, rowByKey, metas };
+      return vCache;
+    })();
+    try { return await vLoading; } finally { vLoading = null; }
+  }
+  function emitVirtual() {
+    if (!vCache) return;
+    for (const [col, set] of Object.entries(vListeners)) {
+      const map = col === 'wajibBy' ? vCache.by : vCache.recv;
+      const docs = [...map.entries()].map(([p, d]) => docSnap(p, d));
+      for (const L of set) { try { L.cb({ docs, size: docs.length, empty: !docs.length, forEach: f => docs.forEach(f) }); } catch (e) { console.error(e); } }
+    }
+  }
+  function refreshVirtual(delay) {
+    clearTimeout(vTimer);
+    vTimer = setTimeout(async () => { try { await loadVirtual(); emitVirtual(); } catch (e) { console.warn(e); } }, delay == null ? 250 : delay);
+  }
+  let vChannel = null;
+  function ensureVChannel() {
+    if (vChannel) return;
+    vChannel = sb.channel('wajib-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'wajibs' }, () => refreshVirtual())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'wajib_meta' }, () => refreshVirtual())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'col=eq.wajibRecv' }, () => refreshVirtual())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'col=eq.exportPay' }, () => refreshVirtual(800))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'col=eq.bookings' }, () => refreshVirtual(800))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'col=eq.settings' }, () => refreshVirtual(800))
+      .subscribe();
+  }
+  function vColRef(col) {
+    return {
+      doc: id => vDocRef(col + '/' + id),
+      onSnapshot(cb, onErr) {
+        ensureVChannel();
+        const L = { cb }; vListeners[col].add(L);
+        loadVirtual().then(() => emitVirtual()).catch(e => onErr && onErr(wrapErr(e)));
+        return () => vListeners[col].delete(L);
+      },
+      async get() { const c = await loadVirtual(); const map = col === 'wajibBy' ? c.by : c.recv; const docs = [...map.entries()].map(([p, d]) => docSnap(p, d)); return { docs, size: docs.length, empty: !docs.length }; }
+    };
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function vDocRef(path) {
+    const [col, who] = path.split('/');
+    return {
+      path, id: who,
+      async get() { const c = await loadVirtual(); const m = col === 'wajibBy' ? c.by : c.recv; return docSnap(path, m.get(path) || null); },
+      async delete() { return this.set({ items: {} }); },
+      onSnapshot(cb) { ensureVChannel(); const L = { cb: snap => { const d = snap.docs.find(x => x.ref.path === path); cb(d || docSnap(path, null)); } }; vListeners[col].add(L); loadVirtual().then(emitVirtual); return () => vListeners[col].delete(L); },
+      async set(doc) {
+        if (who !== uid()) throw wrapErr({ message: 'permission denied' });
+        const c = await loadVirtual();
+        const next = (doc && doc.items) || {};
+        if (col === 'wajibBy') {
+          const cur = ((c.by.get(path) || {}).items) || {};
+          const ups = [], dels = [];
+          for (const id in next) { const v = next[id]; if (!v || !v.eventKey) continue; if (!same(cur[id], v)) ups.push({ owner: who, id, event_key: v.eventKey, side: v.side || null, data: v }); }
+          for (const id in cur) if (!(id in next)) dels.push(id);
+          if (ups.length) { const { error } = await sb.from('wajibs').upsert(ups, { onConflict: 'owner,id' }); if (error) throw wrapErr(error); }
+          if (dels.length) { const { error } = await sb.from('wajibs').delete().eq('owner', who).in('id', dels); if (error) throw wrapErr(error); }
+        } else {
+          const cur = ((c.recv.get(path) || {}).items) || {};
+          const claimsNext = {}; let claimsChanged = false;
+          const ups = [], dels = [];
+          for (const k in next) {
+            if (k.startsWith('__mgr|')) { claimsNext[k] = next[k]; if (!same(cur[k], next[k])) claimsChanged = true; continue; }
+            if (same(cur[k], next[k])) continue;
+            const kind = k.startsWith('e~') ? 'e' : 'r', wkey = kind === 'e' ? k.slice(2) : k;
+            const r = c.rowByKey.get(wkey);
+            if (!r) continue;
+            ups.push({ receiver: who, wkey, kind, event_key: r.event_key, side: r.side, value: next[k] });
+          }
+          for (const k in cur) if (!(k in next)) {
+            if (k.startsWith('__mgr|')) { claimsChanged = true; continue; }
+            const kind = k.startsWith('e~') ? 'e' : 'r'; dels.push({ wkey: kind === 'e' ? k.slice(2) : k, kind });
+          }
+          if (claimsChanged) await docRef(path).set({ items: claimsNext, updatedAt: new Date().toISOString() });
+          if (ups.length) { const { error } = await sb.from('wajib_meta').upsert(ups, { onConflict: 'receiver,wkey,kind' }); if (error) throw wrapErr(error); }
+          for (const d of dels) { const { error } = await sb.from('wajib_meta').delete().eq('receiver', who).eq('wkey', d.wkey).eq('kind', d.kind); if (error) throw wrapErr(error); }
+        }
+        await loadVirtual(); emitVirtual();
+      }
+    };
+  }
+  const db = {
+    collection: c => VIRT[c] ? vColRef(c) : colRef(c),
+    doc: p => { const parts = p.split('/'); return VIRT[parts[0]] && parts.length === 2 ? vDocRef(p) : docRef(p); }
+  };
 
   // ---------- المستخدم ----------
   const user = {

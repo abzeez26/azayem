@@ -1,0 +1,353 @@
+/* رحابة — طبقة الربط مع Supabase
+   توفّر للتطبيق نفس الواجهة اللي كان يستخدمها داخل Claude (db / user / downloads)
+   وتعرض شاشة الدخول والتسجيل قبل تشغيل التطبيق. */
+(function () {
+  'use strict';
+  const CFG = window.RAHABA_CONFIG || {};
+  const PHONE_DOMAIN = CFG.phoneDomain || 'phone.rahaba.app';
+  window.RAHABA_SUPA = true;
+
+  if (!window.supabase || !CFG.supabaseUrl || !CFG.supabaseAnonKey || /YOUR_/.test(CFG.supabaseUrl + CFG.supabaseAnonKey)) {
+    document.addEventListener('DOMContentLoaded', () => fatal('إعدادات الربط ناقصة. افتح ملف config.js واكتب رابط مشروع Supabase والمفتاح العام (anon key).'));
+    window.claude = { use: () => new Promise(() => {}) };
+    return;
+  }
+  const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+  window.RAHABA_SB = sb;
+
+  // ---------- أدوات ----------
+  const arDigits = t => String(t || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  function intlPhone(p) {
+    let d = arDigits(p).replace(/[^\d]/g, '');
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.startsWith('05') && d.length === 10) d = '966' + d.slice(1);
+    else if (d.startsWith('5') && d.length === 9) d = '966' + d;
+    return d;
+  }
+  const isPhone = u => /^\+?\d{9,}$/.test(arDigits(u).replace(/[\s\-()]/g, ''));
+  const isEmail = u => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(u || '').trim());
+  const synth = phone => 'p' + intlPhone(phone) + '@' + PHONE_DOMAIN;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clone = v => v == null ? v : JSON.parse(JSON.stringify(v));
+  function errText(e) {
+    const m = String((e && (e.message || e.error_description)) || e || '');
+    if (/Invalid login credentials/i.test(m)) return 'رقم الجوال أو البريد أو كلمة المرور غير صحيحة.';
+    if (/already registered|already exists/i.test(m)) return 'هذا الحساب مسجّل من قبل. ادخل من «تسجيل الدخول».';
+    if (/Password should be/i.test(m)) return 'كلمة المرور قصيرة. اكتب 6 أحرف أو أرقام على الأقل.';
+    if (/rate limit|too many/i.test(m)) return 'محاولات كثيرة. انتظر قليلاً ثم حاول من جديد.';
+    if (/Failed to fetch|NetworkError|network/i.test(m)) return 'تعذّر الاتصال بالخادم. تأكد من الإنترنت.';
+    if (/Email not confirmed/i.test(m)) return 'البريد غير مؤكد. افتح رسالة التأكيد في بريدك أو اطلب من المسؤول تعطيل التأكيد.';
+    return m || 'صار خطأ غير متوقع.';
+  }
+
+  // ---------- شاشة الدخول ----------
+  let authResolve; const authReady = new Promise(r => { authResolve = r; });
+  let session = null, isAdm = false, recovering = false;
+
+  const CSS = `
+  #sbAuth{position:fixed;inset:0;z-index:9999;background:var(--bg,#F6F3EC);overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:28px 16px;direction:rtl;font-family:Tajawal,system-ui,sans-serif}
+  #sbAuth .card{width:100%;max-width:420px;background:#fff;border:1px solid #E6E0D2;border-radius:20px;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.06)}
+  #sbAuth h1{margin:0 0 4px;font-size:1.6rem;color:var(--green,#1F4D3A);text-align:center}
+  #sbAuth .sub{margin:0 0 16px;text-align:center;color:#6B6F68;font-size:.92rem}
+  #sbAuth .tabs{display:flex;background:#F1EDE3;border-radius:14px;padding:4px;margin-bottom:14px}
+  #sbAuth .tabs button{flex:1;border:0;background:none;padding:10px;border-radius:10px;font:inherit;font-weight:700;color:#5F665F;cursor:pointer}
+  #sbAuth .tabs button.on{background:#fff;color:var(--green,#1F4D3A);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  #sbAuth label{display:block;font-weight:700;margin:12px 0 6px;font-size:.92rem}
+  #sbAuth label small{font-weight:400;color:#8A8F86}
+  #sbAuth input{width:100%;box-sizing:border-box;padding:13px 14px;border:1.5px solid #E1DBCB;border-radius:12px;font:inherit;font-size:16px;background:#FFFDF8}
+  #sbAuth input:focus{outline:none;border-color:var(--green,#1F4D3A)}
+  #sbAuth .ltr{direction:ltr;text-align:right}
+  #sbAuth .go{width:100%;margin-top:16px;padding:14px;border:0;border-radius:14px;background:var(--green,#1F4D3A);color:#fff;font:inherit;font-weight:800;font-size:1.05rem;cursor:pointer}
+  #sbAuth .go[disabled]{opacity:.6}
+  #sbAuth .lnk{background:none;border:0;color:var(--green,#1F4D3A);font:inherit;font-weight:700;cursor:pointer;padding:6px 0;text-decoration:underline}
+  #sbAuth .err{color:#A33;font-size:.9rem;min-height:1.2em;margin-top:8px}
+  #sbAuth .ok{color:#1F6B3F;font-size:.9rem;margin-top:8px}
+  #sbAuth .meta{color:#6B6F68;font-size:.85rem;line-height:1.7}
+  #sbAuth .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}`;
+
+  function shell(inner) {
+    let el = document.getElementById('sbAuth');
+    if (!el) {
+      const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+      el = document.createElement('div'); el.id = 'sbAuth'; document.body.appendChild(el);
+    }
+    const name = CFG.appName || 'رحابة';
+    el.innerHTML = '<div class="card"><h1>' + esc(name) + '</h1><p class="sub">' + esc(CFG.slogan || 'تنظيم المناسبات والحجوزات والمواجيب') + '</p>' + inner + '</div>';
+    return el;
+  }
+  function fatal(msg) { shell('<p class="err" style="text-align:center">' + esc(msg) + '</p>'); }
+  const $ = id => document.getElementById(id);
+
+  function showAuth(tab, note) {
+    tab = tab || 'in';
+    shell('<div class="tabs"><button data-t="in" class="' + (tab === 'in' ? 'on' : '') + '">تسجيل الدخول</button><button data-t="up" class="' + (tab === 'up' ? 'on' : '') + '">حساب جديد</button></div><div id="sbBody"></div>');
+    document.querySelectorAll('#sbAuth [data-t]').forEach(b => b.onclick = () => showAuth(b.dataset.t));
+    if (tab === 'in') loginView(note); else signupView();
+  }
+
+  function loginView(note) {
+    $('sbBody').innerHTML =
+      (note ? '<p class="ok">' + esc(note) + '</p>' : '') +
+      '<label for="sbU">رقم الجوال أو البريد الإلكتروني</label><input id="sbU" class="ltr" autocomplete="username" inputmode="email">' +
+      '<label for="sbP">كلمة المرور</label><input id="sbP" type="password" autocomplete="current-password">' +
+      '<div class="err" id="sbE" role="alert"></div><button class="go" id="sbGo">دخول</button>' +
+      '<div style="text-align:center;margin-top:8px"><button class="lnk" id="sbForgot">نسيت كلمة المرور؟</button></div>';
+    const go = async () => {
+      const u = $('sbU').value.trim(), p = $('sbP').value;
+      if (!u || !p) { $('sbE').textContent = 'اكتب بيانات الدخول.'; return; }
+      $('sbGo').disabled = true; $('sbE').textContent = '';
+      try {
+        let email = u.toLowerCase();
+        if (isPhone(u)) {
+          const r = await sb.rpc('login_email', { p: intlPhone(u) });
+          email = (r && r.data) || synth(u);
+        } else if (!isEmail(u)) throw new Error('اكتب رقم جوال أو بريداً صحيحاً.');
+        const { error } = await sb.auth.signInWithPassword({ email, password: p });
+        if (error) throw error;
+      } catch (e) { $('sbE').textContent = errText(e); $('sbGo').disabled = false; }
+    };
+    $('sbGo').onclick = go; $('sbP').onkeydown = e => { if (e.key === 'Enter') go(); };
+    $('sbForgot').onclick = forgotView;
+  }
+
+  function signupView() {
+    $('sbBody').innerHTML =
+      '<label for="sbN">الاسم الكامل</label><input id="sbN" autocomplete="name">' +
+      '<label for="sbPh">رقم الجوال</label><input id="sbPh" class="ltr" type="tel" inputmode="tel" placeholder="05xxxxxxxx" autocomplete="tel">' +
+      '<label for="sbEm">البريد الإلكتروني <small>(اختياري، يفيدك إذا نسيت كلمة المرور)</small></label><input id="sbEm" class="ltr" type="email" autocomplete="email">' +
+      '<div class="two"><div><label for="sbP1">كلمة المرور</label><input id="sbP1" type="password" autocomplete="new-password" placeholder="6 على الأقل"></div>' +
+      '<div><label for="sbP2">تأكيدها</label><input id="sbP2" type="password" autocomplete="new-password"></div></div>' +
+      '<p class="meta">بتسجيلك توافق على شروط الاستخدام وسياسة الخصوصية، وتقدر تقرأها داخل التطبيق.</p>' +
+      '<div class="err" id="sbE" role="alert"></div><button class="go" id="sbGo">إنشاء الحساب</button>';
+    $('sbGo').onclick = async () => {
+      const name = $('sbN').value.trim(), phone = $('sbPh').value.trim(), em = $('sbEm').value.trim().toLowerCase();
+      const p1 = $('sbP1').value, p2 = $('sbP2').value, E = t => { $('sbE').textContent = t; };
+      if (!name) return E('اكتب اسمك.');
+      if (intlPhone(phone).length < 11) return E('اكتب رقم جوال صحيح.');
+      if (em && !isEmail(em)) return E('البريد الإلكتروني غير صحيح.');
+      if (p1.length < 6) return E('كلمة المرور 6 أحرف أو أرقام على الأقل.');
+      if (p1 !== p2) return E('كلمتا المرور غير متطابقتين.');
+      $('sbGo').disabled = true; E('');
+      try {
+        const t = await sb.rpc('phone_taken', { p: intlPhone(phone) });
+        if (t && t.data === true) { $('sbGo').disabled = false; return E('رقم الجوال مسجّل من قبل. ادخل من «تسجيل الدخول».'); }
+        const { data, error } = await sb.auth.signUp({ email: em || synth(phone), password: p1, options: { data: { name, phone: intlPhone(phone), email: em } } });
+        if (error) throw error;
+        if (!data.session) { showAuth('in', 'تم إنشاء الحساب. إذا وصلك بريد تأكيد افتحه، ثم ادخل برقم جوالك.'); return; }
+      } catch (e) { E(errText(e)); $('sbGo').disabled = false; }
+    };
+  }
+
+  function forgotView() {
+    $('sbBody').innerHTML =
+      '<p class="meta">إذا سجّلت بريدك الإلكتروني نرسل لك رابطاً لتعيين كلمة مرور جديدة. وإذا سجّلت برقم الجوال فقط، تواصل مع مسؤول التطبيق ليعيد تعيينها لك.</p>' +
+      '<label for="sbFE">البريد الإلكتروني المسجّل</label><input id="sbFE" class="ltr" type="email">' +
+      '<div class="err" id="sbE"></div><button class="go" id="sbGo">أرسل الرابط</button><div style="text-align:center"><button class="lnk" id="sbBack">رجوع</button></div>';
+    $('sbBack').onclick = () => showAuth('in');
+    $('sbGo').onclick = async () => {
+      const em = $('sbFE').value.trim().toLowerCase();
+      if (!isEmail(em)) { $('sbE').textContent = 'اكتب بريداً صحيحاً.'; return; }
+      $('sbGo').disabled = true;
+      const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname });
+      if (error) { $('sbE').textContent = errText(error); $('sbGo').disabled = false; return; }
+      showAuth('in', 'إذا كان البريد مسجّلاً بيوصلك رابط خلال دقائق. افتحه من نفس الجهاز.');
+    };
+  }
+
+  function newPasswordView() {
+    shell('<h3 style="margin-top:0">تعيين كلمة مرور جديدة</h3><div class="two"><div><label for="sbP1">كلمة المرور</label><input id="sbP1" type="password"></div><div><label for="sbP2">تأكيدها</label><input id="sbP2" type="password"></div></div><div class="err" id="sbE"></div><button class="go" id="sbGo">حفظ</button>');
+    $('sbGo').onclick = async () => {
+      const p1 = $('sbP1').value;
+      if (p1.length < 6) { $('sbE').textContent = 'كلمة المرور 6 على الأقل.'; return; }
+      if (p1 !== $('sbP2').value) { $('sbE').textContent = 'كلمتا المرور غير متطابقتين.'; return; }
+      const { error } = await sb.auth.updateUser({ password: p1 });
+      if (error) { $('sbE').textContent = errText(error); return; }
+      recovering = false; start(session);
+    };
+  }
+
+  function hideAuth() { const el = document.getElementById('sbAuth'); if (el) el.remove(); }
+
+  let started = false;
+  async function start(s) {
+    session = s;
+    if (recovering) return newPasswordView();
+    if (started) return;
+    started = true;
+    try { const r = await sb.rpc('is_admin'); isAdm = !!(r && r.data); } catch (e) { isAdm = false; }
+    hideAuth();
+    authResolve();
+  }
+
+  sb.auth.onAuthStateChange((ev, s) => {
+    if (ev === 'PASSWORD_RECOVERY') { recovering = true; session = s; newPasswordView(); return; }
+    if (s && !started) start(s);
+    if (!s && started && ev === 'SIGNED_OUT') location.reload();
+  });
+  const boot = async () => {
+    const { data } = await sb.auth.getSession();
+    if (data && data.session) start(data.session);
+    else if (!started) showAuth('in');
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+
+  // ---------- قاعدة البيانات ----------
+  const uid = () => session && session.user ? session.user.id : null;
+  const colListeners = new Map();   // col -> Set(listener)
+  const docListeners = new Map();   // path -> Set(listener)
+  let channel = null;
+
+  function wrapErr(e) {
+    const err = new Error(errText(e));
+    const m = String((e && e.message) || '');
+    err.code = /row-level security|permission|42501/i.test(m + (e && e.code)) ? 'permission_denied' : 'unknown';
+    return err;
+  }
+  const docSnap = (path, data) => ({ id: path.split('/').pop(), exists: data != null, data: () => clone(data == null ? undefined : data), ref: { path } });
+
+  async function fetchCol(col) {
+    const out = new Map(); let from = 0; const step = 1000;
+    for (;;) {
+      const { data, error } = await sb.from('docs').select('path,data').eq('col', col).eq('depth', 2).order('path').range(from, from + step - 1);
+      if (error) throw error;
+      for (const r of data) out.set(r.path, r.data);
+      if (data.length < step) break;
+      from += step;
+    }
+    return out;
+  }
+  async function fetchDoc(path) {
+    const { data, error } = await sb.from('docs').select('data').eq('path', path).maybeSingle();
+    if (error) throw error;
+    return data ? data.data : null;
+  }
+  function emitCol(L) {
+    if (L.t) return;
+    L.t = setTimeout(() => {
+      L.t = null;
+      const docs = [...L.rows.entries()].map(([p, d]) => docSnap(p, d));
+      try { L.cb({ docs, size: docs.length, empty: !docs.length, forEach: f => docs.forEach(f) }); } catch (e) { console.error(e); }
+    }, 30);
+  }
+  function applyChange(path, data) {
+    const parts = path.split('/');
+    if (parts.length === 2) {
+      const set = colListeners.get(parts[0]);
+      if (set) for (const L of set) { if (data == null) L.rows.delete(path); else L.rows.set(path, data); if (L.ready) emitCol(L); }
+    }
+    const ds = docListeners.get(path);
+    if (ds) for (const L of ds) { try { L.cb(docSnap(path, data)); } catch (e) { console.error(e); } }
+  }
+  function ensureChannel() {
+    if (channel) return;
+    channel = sb.channel('docs-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, async payload => {
+        const path = (payload.new && payload.new.path) || (payload.old && payload.old.path);
+        if (!path) return;
+        if (payload.eventType === 'DELETE') { applyChange(path, null); return; }
+        const parts = path.split('/');
+        if (!(colListeners.has(parts[0]) && parts.length === 2) && !docListeners.has(path)) return;
+        try { applyChange(path, await fetchDoc(path)); } catch (e) { }
+      })
+      .subscribe();
+  }
+  async function resyncAll() {
+    for (const [col, set] of colListeners) {
+      try { const rows = await fetchCol(col); for (const L of set) { L.rows = new Map(rows); L.ready = true; emitCol(L); } } catch (e) { }
+    }
+    for (const [path, set] of docListeners) {
+      try { const d = await fetchDoc(path); for (const L of set) L.cb(docSnap(path, d)); } catch (e) { }
+    }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started) resyncAll(); });
+  window.addEventListener('online', () => { if (started) resyncAll(); });
+
+  function docRef(path) {
+    return {
+      path, id: path.split('/').pop(),
+      async get() { try { return docSnap(path, await fetchDoc(path)); } catch (e) { throw wrapErr(e); } },
+      async set(data) {
+        const v = clone(data);
+        const { error } = await sb.from('docs').upsert({ path, data: v }, { onConflict: 'path' });
+        if (error) throw wrapErr(error);
+        applyChange(path, v);
+      },
+      async delete() {
+        const { error } = await sb.from('docs').delete().eq('path', path);
+        if (error) throw wrapErr(error);
+        applyChange(path, null);
+      },
+      onSnapshot(cb, onErr) {
+        ensureChannel();
+        const L = { cb };
+        if (!docListeners.has(path)) docListeners.set(path, new Set());
+        docListeners.get(path).add(L);
+        fetchDoc(path).then(d => cb(docSnap(path, d))).catch(e => onErr && onErr(wrapErr(e)));
+        return () => docListeners.get(path).delete(L);
+      }
+    };
+  }
+  function colRef(col) {
+    return {
+      doc: id => docRef(col + '/' + id),
+      onSnapshot(cb, onErr) {
+        ensureChannel();
+        const L = { cb, rows: new Map(), ready: false, t: null };
+        if (!colListeners.has(col)) colListeners.set(col, new Set());
+        colListeners.get(col).add(L);
+        fetchCol(col).then(rows => { L.rows = rows; L.ready = true; emitCol(L); }).catch(e => onErr && onErr(wrapErr(e)));
+        return () => colListeners.get(col).delete(L);
+      },
+      async get() { const rows = await fetchCol(col); const docs = [...rows.entries()].map(([p, d]) => docSnap(p, d)); return { docs, size: docs.length, empty: !docs.length }; }
+    };
+  }
+  const db = { collection: colRef, doc: docRef };
+
+  // ---------- المستخدم ----------
+  const user = {
+    id: async () => uid(),
+    isOwner: async () => isAdm,
+    canEdit: async () => false,
+    can: async () => true,
+    me: async () => { const m = (session && session.user && session.user.user_metadata) || {}; return { name: m.name || '', phone: m.phone || '', email: m.email || '' }; },
+    profiles: async ids => {
+      const out = {}; if (!ids || !ids.length) return out;
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data } = await sb.from('profiles').select('id,name').in('id', ids.slice(i, i + 200));
+        for (const r of (data || [])) out[r.id] = { name: r.name };
+      }
+      return out;
+    }
+  };
+
+  // ---------- التنزيلات ----------
+  const downloads = {
+    async save(o) {
+      const blob = o.data instanceof Blob ? o.data : new Blob([o.data]);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = o.filename || 'file'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+  };
+
+  // ---------- واجهة للتطبيق ----------
+  window.RAHABA = {
+    meta: () => (session && session.user && session.user.user_metadata) || {},
+    loginId: () => { const u = session && session.user; if (!u) return ''; return u.email && !u.email.endsWith('@' + PHONE_DOMAIN) ? u.email : ((u.user_metadata && u.user_metadata.phone) || ''); },
+    signOut: async () => { try { await sb.auth.signOut(); } catch (e) { } location.reload(); },
+    setPassword: async pw => { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw wrapErr(error); },
+    deleteMe: async () => { const { error } = await sb.rpc('delete_my_account'); if (error) throw wrapErr(error); try { await sb.auth.signOut(); } catch (e) { } },
+    updateMeta: async m => { try { await sb.auth.updateUser({ data: m }); } catch (e) { } }
+  };
+  window.claude = {
+    use: async name => {
+      await authReady;
+      if (name === 'db') return db;
+      if (name === 'user') return user;
+      if (name === 'downloads') return downloads;
+      throw new Error('unknown capability ' + name);
+    }
+  };
+})();

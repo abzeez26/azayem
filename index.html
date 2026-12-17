@@ -993,7 +993,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   const isActive = w => !['rejected','cancelled'].includes(statusOf(w));
   const findW = k => events.find(w => w.key === k);
   function byDate(){ const m = {}; for (const w of events) if (isActive(w)) (m[w.date] = m[w.date] || []).push(w); return m; }
-  const visibleEvents = () => (appRole === 'admin' || appRole === 'coord') ? events : events.filter(w => isActive(w) || ownedHere(w) || isMyHallBooking(w));
+  const visibleEvents = () => (appRole === 'admin' || appRole === 'coord') ? events : events.filter(w => (isActive(w) && !w.archive) || ownedHere(w) || isMyHallBooking(w));
   const sortAsc = (a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.title||'').localeCompare(b.title||'','ar');
   const stChip = w => { const s = STATUS[statusOf(w)]; return '<span class="st '+s.c+'">'+s.t+'</span>'; };
   const venueOf = w => { const h = hallByKey(w.hallKey); return h ? h.name : (w.venue || ''); };
@@ -1313,7 +1313,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     const clash = (byDate()[w.date] || []).length;
     const mineHost = asOwner(w), mineHall = isMyHallBooking(w);
     const party = mineHost || mineHall || isManager();
-    let html = '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><h2>'+esc(w.title)+'</h2><span style="display:flex;gap:6px;align-items:center">'+stChip(w)+(can('feat.fav') ? '<button class="favbtn'+(isFav(w)?' on':'')+'" data-fav="'+esc(w.key)+'">'+(isFav(w)?'★ في المفضلة':'☆ المفضلة')+'</button>' : '')+'</span></div>'+
+    let html = (w.archive ? '<div class="note-box" style="margin:0 0 8px">📁 مناسبة سابقة مسجّلة للتوثيق، خاصة بك.</div>' : '')+'<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><h2>'+esc(w.title)+'</h2><span style="display:flex;gap:6px;align-items:center">'+stChip(w)+(can('feat.fav') ? '<button class="favbtn'+(isFav(w)?' on':'')+'" data-fav="'+esc(w.key)+'">'+(isFav(w)?'★ في المفضلة':'☆ المفضلة')+'</button>' : '')+'</span></div>'+
       (w.family ? '<p class="meta" style="margin:4px 0 0">'+esc(w.family)+(w.bride ? '، أهل العروس: '+esc(w.bride) : '')+'</p>' : '');
     if (w.hallKey && h && !h.owner.startsWith('legacy') && st !== 'cancelled' && st !== 'rejected' && party){
       const idx = PIPE.indexOf(st);
@@ -1338,12 +1338,12 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     if (contacts.length) html += '<div class="row-btns" style="flex-wrap:wrap">'+contacts.join('')+'</div>';
     // actions
     let acts = '';
-    if (mineHost) acts += '<div class="row-btns"><button class="btn" id="aPay">إعدادات استلام المواجيب</button>'+(sidesFor(w).length ? '<button class="btn" id="aSides">مسؤولو الكشوف</button>' : '')+'</div>';
+    if (mineHost && !w.archive) acts += '<div class="row-btns"><button class="btn" id="aPay">إعدادات استلام المواجيب</button>'+(sidesFor(w).length ? '<button class="btn" id="aSides">مسؤولو الكشوف</button>' : '')+'</div>';
     if (mineHost){
       if (st === 'offered') acts += '<div class="row-btns"><button class="btn primary block" id="aAccept">قبول عرض القاعة</button></div>';
       if (st === 'offered' || st === 'accepted') acts += op && op.deposit ? '<div class="note-box"><b>لتأكيد الموعد: ادفع العربون '+esc(fmtN(op.deposit))+' ريال</b>'+(h && Number(h.depositPct) ? ' ('+h.depositPct+'% من '+esc(fmtN(op.price))+' ريال)' : '')+' للقاعة. الموعد يتأكد بعد ما يأكد مالك القاعة استلامه.</div>' : '';
       if (st === 'accepted' && !(op && op.deposit)) acts += '<div class="note-box">قبلت العرض. سلّم العربون للقاعة، وبعدها يأكد المالك الاستلام ويصير الحجز مؤكداً.</div>';
-      if (isActive(w)) acts += '<div class="row-btns">'+(canInvite() ? '<button class="btn gold" id="aInvite">أرسل دعوات</button>' : '')+'<button class="btn gold" id="aShareEv">مشاركة الرابط</button></div>';
+      if (isActive(w) && !w.archive) acts += '<div class="row-btns">'+(canInvite() ? '<button class="btn gold" id="aInvite">أرسل دعوات</button>' : '')+'<button class="btn gold" id="aShareEv">مشاركة الرابط</button></div>';
     }
     if (mineHall && !mineHost && isActive(w) && st !== 'confirmed'){
       acts += '<div class="f-card"><b>'+(st === 'requested' ? 'الرد على الطلب' : 'تحديث العرض')+'</b>'+
@@ -1487,6 +1487,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   // ---------- booking form ----------
   let selHall = '', selSvc = new Set();
   function openBook(w){
+    if (w && w.archive) return openPastEvent(w);
     if (!w && !canBook()){ toast('إضافة المناسبات لأصحاب المناسبات وملاك القاعات ومسؤول التطبيق'); return; }
     if (w && !canEditEvent(w)){ toast('ما عندك صلاحية تعديل هذه المناسبة'); return; }
     if (!w && appRole === 'host' && events.filter(x => ownedHere(x) && isActive(x) && x.date >= todayIso).length >= lim('events')){ upsell('وصلت لحد المناسبات في باقتك، رقّ باقتك لإضافة مناسبة جديدة'); return; }
@@ -1782,7 +1783,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   const rsvpOf = w => allRsvp().filter(r => r.eventKey === w.key);
   const myRsvp = w => ((rsvpBy[myId] && rsvpBy[myId].items) || {})[w.key] || null;
   function rsvpGuest(w){
-    if (asOwner(w) || !isActive(w) || w.date < todayIso || viewOnly() || appRole === 'hall' || appRole === 'provider') return '';
+    if (w.archive || asOwner(w) || !isActive(w) || w.date < todayIso || viewOnly() || appRole === 'hall' || appRole === 'provider') return '';
     const r = myRsvp(w);
     return '<div class="d-sec"><h3>تأكيد الحضور</h3>'+(r ? '<p style="margin:0 0 6px">'+(r.st === 'yes' ? '✓ أكدت حضورك'+(Number(r.n) > 1 ? ' أنت و'+(Number(r.n)-1)+' معك' : '') : 'اعتذرت عن الحضور')+'</p>' : '<p class="meta" style="margin:0 0 6px">بلّغ صاحب المناسبة إذا بتحضر، عشان يرتّب الضيافة.</p>')+
       '<div class="two"><div><label class="l" for="rvN">عدد الحضور معك</label><input class="f" id="rvN" type="number" inputmode="numeric" min="1" max="50" value="'+esc(r && r.n || 1)+'"></div><div><label class="l" for="rvName">الاسم</label><input class="f" id="rvName" value="'+esc(r && r.name || (requestsMap[myId] || rolesMap[myId] || {}).name || myName || '')+'"></div></div>'+
@@ -2799,7 +2800,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     try {
       if (mode === 'shared'){
         for (const c of MY_COLS){ try { await db.doc(c + '/' + myId).delete(); } catch(e){} }
-        for (const n of ['pay','profile','cred','favs','wjorder','contacts','invites']){ try { await db.doc('data/users/' + myId + '/' + n).delete(); } catch(e){} }
+        for (const n of ['pay','profile','cred','favs','wjorder','contacts','invites','gives']){ try { await db.doc('data/users/' + myId + '/' + n).delete(); } catch(e){} }
         if (SUPA){ await window.RAHABA.deleteMe(); toast('تم حذف حسابك وبياناتك'); setTimeout(() => location.reload(), 1200); return; }
       } else {
         for (const o of [userDocs, hallsBy, hallOps, hostMsgs, adsBy, wajibBy, wajibRecv, providersBy, svcReqBy, svcOpsBy, payPub, reviewsBy, rsvpBy]) delete o[myId];
@@ -2838,6 +2839,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   const xFee = () => settings.exportFee || {};
   const xRec = (w, uid) => { const d = exportPay[uid || myId]; return d && d.items && d.items[w.key] || null; };
   function exportUnlocked(w){
+    if (w && w.archive && w.owner === myId) return true;
     if (!xFee().on || !(Number(xFee().price) > 0)) return true;
     if (appRole === 'admin' || isExempt(myId)) return true;
     const r = xRec(w); return !!(r && r.status === 'approved');
@@ -3474,15 +3476,17 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   }
   function wajibSection(w){
     if (!appRole) return '';
-    const list = wajibsOf(w), mine = list.filter(v => v.owner === myId);
+    const list = wajibsOf(w), mine = w.archive && asOwner(w) ? [] : list.filter(v => v.owner === myId);
     let h = '<div class="d-sec"><h3>المواجيب</h3>';
     if (!can('feat.wajib') && !asOwner(w)) return '';
     if (isActive(w) && !canSeeLedger(w)) h += '<p class="meta" style="margin:0 0 6px">يستقبل صاحب المناسبة الواجب: '+payAccepts(w).map(k => WJ_PAY_S[k]).join('، ')+'.</p>';
     if (mine.length) h += '<p class="meta" style="margin:0">مواجيبك المسجّلة ('+mine.length+')، اضغط على أي اسم لتعديله:</p>' + (mine.length > 1 ? ordBar(w, mine) : '') + (() => { const sds = sidesFor(w), sdOf = v => v.side || sds[0], pres = sds.filter(k => mine.some(v => sdOf(v) === k)); const rowF = v => '<div data-k="'+esc(v.key)+'" style="display:flex;align-items:center;gap:4px">' + (mine.length > 1 ? mvBtns(w, v) : '') + '<span style="flex:1;min-width:0"><button class="wj" data-wjed="'+esc(v.key)+'" style="width:100%;text-align:right"><span class="who"><b>'+esc(v.giver)+(v.family ? ' '+esc(v.family) : '')+'</b><span class="meta">'+esc(WJ_KINDS[v.kind]||'')+payTag(v)+(v.rcpt ? '، 📎 مرفق إيصال' : '')+sideTag(v)+'</span></span><span class="amt">'+esc(wjValue(v))+'</span></button><button class="lnk" data-wjr="'+esc(v.key)+'" style="margin:-2px 0 6px">عرض إيصال الواجب</button></span></div>'; if (pres.length < 2) return '<div>' + mine.map(rowF).join('') + '</div>'; return pres.map(k => '<div class="sidegrp"><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><b>كشف '+SIDES[k]+' ('+mine.filter(v => sdOf(v) === k).length+')</b><button class="lnk" data-wjst="'+k+'">بيان '+SIDES[k]+'</button></div>' + mine.filter(v => sdOf(v) === k).map(rowF).join('') + '</div>').join(''); })() +
       (!canSeeLedger(w) && isActive(w) && mine.some(v => v.kind === 'cash') ? payBox(w, mine) : '')+
       '<div class="row-btns"><button class="btn gold" data-wj="print">'+(can('wajib.pdf') ? 'طباعة بيان مواجيبي PDF' : 'بيان مواجيبي')+'</button></div>';
-    else h += '<p class="meta" style="margin:0">سجّل واجبك في هذه المناسبة، واطبع ورقته PDF وارفقها مع المبلغ عند تقديمه.</p>';
-    if (isActive(w) && can('wajib.register')) h += '<div class="row-btns"><button class="btn primary" data-wj="new">'+(mine.length ? 'إضافة اسم آخر للبيان' : 'سجّل واجبك')+'</button></div>';
+    else if (!(w.archive && asOwner(w))) h += '<p class="meta" style="margin:0">سجّل واجبك في هذه المناسبة، واطبع ورقته PDF وارفقها مع المبلغ عند تقديمه.</p>';
+    if (w.archive && asOwner(w)) h += '<div class="note-box" style="margin-top:8px"><b>مناسبة سابقة للتوثيق.</b> سجّل المواجيب اللي وصلتك فيها، وتقدر تضيف الأسماء دفعة وحدة، وتطبع الكشف أو تنزّله إكسل. ما تظهر لأي أحد غيرك.</div><div class="row-btns"><button class="btn primary" data-wjarc="'+esc(w.key)+'">إضافة مواجيب وصلتني</button></div>';
+    else if (isActive(w) && can('wajib.register') && w.date < todayIso && !canSeeLedger(w)) h += '<div class="note-box" style="margin-top:8px">المناسبة انتهت، وتقدر تسجّل واجبك وتوصله لصاحب المناسبة بالتحويل.</div><div class="row-btns"><button class="btn primary" data-wjlate="'+esc(w.key)+'">فاتتني المناسبة، أبي أوصل واجبي</button>'+(mine.length ? '<button class="btn" data-wj="new">إضافة اسم آخر</button>' : '')+'</div>';
+    else if (isActive(w) && can('wajib.register')) h += '<div class="row-btns"><button class="btn primary" data-wj="new">'+(mine.length ? 'إضافة اسم آخر للبيان' : 'سجّل واجبك')+'</button></div>';
     if (canSeeLedger(w)){
       const list = ledgerList(w);
       if (asOwner(w) && sidesFor(w).length) h += '<div class="row-btns"><button class="btn" data-sidemgr="'+esc(w.key)+'">مسؤولو الكشوف'+(w.sideMgr && Object.keys(w.sideMgr).length ? ' ('+Object.keys(w.sideMgr).length+')' : '')+'</button></div>';
@@ -3493,7 +3497,9 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     }
     return h + '</div>';
   }
-  function openWajibForm(w, v){
+  let wjPrePay = '';
+  function openWajibForm(w, v, prePay){
+    wjPrePay = prePay || (w && w.archive ? 'cash' : '');
     const r = rolesMap[myId] || requestsMap[myId] || {};
     const isWed = ['wedding','milka'].includes(w.type);
     openSheet(v ? 'تعديل الواجب' : 'تسجيل واجب', () => {
@@ -3508,7 +3514,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         '<div id="wjCashW"><label class="l" for="wjAmt">المبلغ (ريال)</label><input class="f" id="wjAmt" type="number" inputmode="numeric" min="1" value="'+esc(v && v.amount || '')+'"><div class="wj-sugg" id="wjAmts">'+[500,1000,2000,3000,5000].map(a => '<button type="button" data-a="'+a+'">'+fmtN(a)+'</button>').join('')+'</div><div class="hint" id="wjWords"></div></div>'+
         '<div id="wjSheepW" hidden><label class="l" for="wjCount">عدد الذبائح</label><input class="f" id="wjCount" type="number" inputmode="numeric" min="1" value="'+esc(v && v.count || 1)+'"></div>'+
         '<div id="wjDescW" hidden><label class="l" for="wjDesc">وصف الواجب</label><input class="f" id="wjDesc" value="'+esc(v && v.desc || '')+'" placeholder="مثال: قهوة وهيل وتمر"></div>'+
-        '<div id="wjPayW"><label class="l">طريقة الدفع</label>'+(() => { const acc = payAccepts(w).concat(v && payKey(v) && !payAccepts(w).includes(payKey(v)) ? [payKey(v)] : []); const def = v ? payKey(v) || 'cash' : (acc.includes(payDoc.pref) && payDoc.pref !== 'applepay' ? payDoc.pref : acc.find(k => k !== 'applepay') || 'cash');
+        '<div id="wjPayW"><label class="l">طريقة الدفع</label>'+(() => { const acc = payAccepts(w).concat(v && payKey(v) && !payAccepts(w).includes(payKey(v)) ? [payKey(v)] : []); const def = v ? payKey(v) || 'cash' : (wjPrePay && acc.includes(wjPrePay)) ? wjPrePay : (acc.includes(payDoc.pref) && payDoc.pref !== 'applepay' ? payDoc.pref : acc.find(k => k !== 'applepay') || 'cash');
           return '<input type="hidden" id="wjPay" value="'+def+'"><div class="paypick" id="wjPayPick">'+acc.map(k => '<button type="button" data-pay="'+k+'" class="'+(def===k?'on':'')+'"'+(k==='applepay'?' disabled':'')+'>'+(k==='applepay'?'<span class="soon">قريباً</span>':'')+({transfer:'🏦<br>تحويل بنكي', applepay:'<br>Apple Pay', cash:'💵<br>نقدي يداً بيد', deposit:'🏧<br>إيداع'}[k])+'</button>').join('')+'</div>'; })()+
         '<p class="meta" style="margin:6px 0 0" id="wjApNote" hidden>الدفع بـApple Pay يتفعّل في نسخة التطبيق الرسمية عبر بوابة دفع مرخّصة.</p>'+
         '<p class="meta" style="margin:4px 0 0">طريقة الدفع تظهر لصاحب المناسبة في سجله فقط، ولا تُطبع في البيان.</p>'+
@@ -4020,15 +4026,79 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     });
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-wjst]'); if (!b) return; const w = findW(detailKey); if (w) openStatement(w, myId, false, b.dataset.wjst); });
+  // ---- توثيق المناسبات السابقة والمواجيب المقدّمة خارج التطبيق ----
+  let givesDoc = {list: []};
+  function openPastEvent(ev){
+    openSheet(ev ? 'تعديل المناسبة السابقة' : 'توثيق مواجيب مناسبة سابقة', () => {
+      const r = requestsMap[myId] || rolesMap[myId] || {};
+      $('sheetBody').innerHTML = '<p class="meta" style="margin-top:0">سجّل مناسبتك اللي صارت قبل، مثل زواجك أو عقيقة ولدك، وأضف المواجيب اللي وصلتك فيها، عشان يكون عندك سجل تعرف فيه مين قدّم لك وترد له الواجب. المناسبة خاصة بك وما تظهر لأحد.</p>'+
+        '<div class="two"><div><label class="l" for="peType">نوع المناسبة</label><select class="f" id="peType">'+Object.keys(TYPES).map(k => '<option value="'+k+'"'+((ev ? ev.type : 'wedding') === k ? ' selected' : '')+'>'+tName(k)+'</option>').join('')+'</select></div>'+
+        '<div><label class="l" for="peDate">تاريخ المناسبة</label><input class="f" id="peDate" type="date" max="'+todayIso+'" value="'+esc(ev ? ev.date : '')+'"></div></div>'+
+        '<div class="two"><div><label class="l" for="peHost">صاحب المناسبة</label><input class="f" id="peHost" value="'+esc(ev ? ev.host : (r.name || myName || ''))+'"></div><div><label class="l" for="peFam">العائلة <span class="opt">(اختياري)</span></label><input class="f" id="peFam" value="'+esc(ev ? ev.family || '' : '')+'"></div></div>'+
+        '<div class="two"><div><label class="l" for="peCity">المدينة</label><input class="f" id="peCity" value="'+esc(ev ? ev.city || '' : '')+'"></div><div><label class="l" for="peVenue">المكان <span class="opt">(اختياري)</span></label><input class="f" id="peVenue" value="'+esc(ev ? ev.venue || '' : '')+'"></div></div>'+
+        '<label class="l" for="peNotes">ملاحظات <span class="opt">(اختياري)</span></label><input class="f" id="peNotes" value="'+esc(ev ? ev.notes || '' : '')+'">'+
+        '<div class="err" id="peErr"></div><div class="row-btns"><button class="btn primary" id="peSave">'+(ev ? 'حفظ' : 'حفظ وإضافة المواجيب')+'</button><button class="btn" id="closeS">إلغاء</button></div>';
+      $('closeS').onclick = closeSheet;
+      $('peSave').onclick = async () => {
+        const date = $('peDate').value, host = $('peHost').value.trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)){ $('peErr').textContent = 'اختر تاريخ المناسبة.'; return; }
+        if (date > todayIso){ $('peErr').textContent = 'هذي للمناسبات اللي صارت. المناسبات القادمة سجّلها من «احجز مناسبة».'; return; }
+        if (!host){ $('peErr').textContent = 'اكتب اسم صاحب المناسبة.'; return; }
+        const nowS = new Date().toISOString(), id = ev ? ev.id : newId();
+        const base = ev ? (() => { const x = Object.assign({}, ev); ['id','owner','key','title','legacyStatus','groom','status'].forEach(k => delete x[k]); return x; })() : {createdAt: nowS, services: [], hallKey: '', time: '', phone: r.phone || '', hostState: 'submitted', adminStatus: 'confirmed', byRole: 'host', archive: true};
+        const data = Object.assign(base, {type: $('peType').value, date, host, family: $('peFam').value.trim(), city: $('peCity').value.trim(), venue: $('peVenue').value.trim(), notes: $('peNotes').value.trim(), updatedAt: nowS});
+        $('peSave').disabled = true;
+        try { await putBooking(ev ? ev.owner : myId, id, data); toast('تم الحفظ'); closeSheet(); setTimeout(() => { openDetail((ev ? ev.owner : myId) + '|' + id); dTab = 'wj'; render(); }, 150); }
+        catch(err){ $('peErr').textContent = errMsg(err); $('peSave').disabled = false; }
+      };
+    });
+  }
+  const saveGives = () => savePriv('gives', givesDoc);
+  function openGiveForm(g){
+    openSheet(g ? 'تعديل واجب قدّمته' : 'توثيق واجب قدّمته', () => {
+      $('sheetBody').innerHTML = '<p class="meta" style="margin-top:0">للمواجيب اللي قدّمتها في مناسبات مو مسجّلة في التطبيق. سجلّك الشخصي، ما يشوفه أحد غيرك.</p>'+
+        '<label class="l" for="gvHost">صاحب المناسبة</label><input class="f" id="gvHost" value="'+esc(g ? g.host : '')+'" placeholder="مثال: محمد بن سعد الحربي">'+
+        '<div class="two"><div><label class="l" for="gvType">المناسبة</label><select class="f" id="gvType">'+Object.keys(TYPES).map(k => '<option value="'+k+'"'+((g ? g.type : 'wedding') === k ? ' selected' : '')+'>'+tName(k)+'</option>').join('')+'</select></div>'+
+        '<div><label class="l" for="gvDate">التاريخ</label><input class="f" id="gvDate" type="date" value="'+esc(g ? g.date : todayIso)+'"></div></div>'+
+        '<div class="two"><div><label class="l" for="gvKind">نوع الواجب</label><select class="f" id="gvKind">'+Object.keys(WJ_KINDS).map(k => '<option value="'+k+'"'+((g ? g.kind : 'cash') === k ? ' selected' : '')+'>'+WJ_KINDS[k]+'</option>').join('')+'</select></div>'+
+        '<div><label class="l" for="gvAmt">المبلغ أو الوصف</label><input class="f" id="gvAmt" value="'+esc(g ? (g.kind === 'cash' ? g.amount : g.desc) || '' : '')+'" placeholder="مثال: 500"></div></div>'+
+        '<label class="l" for="gvBy">باسم <span class="opt">(إذا قدّمته عن غيرك)</span></label><input class="f" id="gvBy" value="'+esc(g ? g.by || '' : '')+'">'+
+        '<label class="l" for="gvNotes">ملاحظات <span class="opt">(اختياري)</span></label><input class="f" id="gvNotes" value="'+esc(g ? g.notes || '' : '')+'">'+
+        '<div class="err" id="gvErr"></div><div class="row-btns"><button class="btn primary" id="gvSave">حفظ</button>'+(g ? '<button class="btn danger" id="gvDel">حذف</button>' : '')+'<button class="btn" id="gvBack">رجوع</button></div>';
+      $('gvBack').onclick = openMyWajibs;
+      $('gvSave').onclick = () => {
+        const host = $('gvHost').value.trim(), kind = $('gvKind').value, val = arDig($('gvAmt').value.trim());
+        if (!host){ $('gvErr').textContent = 'اكتب اسم صاحب المناسبة.'; return; }
+        if (kind === 'cash' && !(Number(val.replace(/,/g, '')) > 0)){ $('gvErr').textContent = 'اكتب المبلغ.'; return; }
+        const item = {id: g ? g.id : newId(), host, type: $('gvType').value, date: $('gvDate').value || todayIso, kind, amount: kind === 'cash' ? String(Math.floor(Number(val.replace(/,/g, '')))) : '', desc: kind === 'cash' ? '' : val, by: $('gvBy').value.trim(), notes: $('gvNotes').value.trim(), at: g ? g.at : new Date().toISOString()};
+        givesDoc = {list: (givesDoc.list || []).filter(x => x.id !== item.id).concat(item)};
+        saveGives(); if (mode !== 'shared') saveLocal(); toast('تم الحفظ'); openMyWajibs();
+      };
+      const gd = $('gvDel'); if (gd) gd.onclick = async () => { if (!(await askConfirm('حذف هذا الواجب من سجلك؟'))) return; givesDoc = {list: (givesDoc.list || []).filter(x => x.id !== g.id)}; saveGives(); if (mode !== 'shared') saveLocal(); toast('تم الحذف'); openMyWajibs(); };
+    });
+  }
+  const arDig = t => String(t || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  document.addEventListener('click', e => {
+    const a = e.target.closest('[data-wjarc]'); if (a){ const w = findW(a.dataset.wjarc); if (w) openWajibForm(w, null, 'cash'); return; }
+    const l = e.target.closest('[data-wjlate]'); if (l){ const w = findW(l.dataset.wjlate); if (w) openWajibForm(w, null, 'transfer'); return; }
+    const p = e.target.closest('[data-pastev]'); if (p){ openPastEvent(null); return; }
+    const gv = e.target.closest('[data-give]'); if (gv){ const g = (givesDoc.list || []).find(x => x.id === gv.dataset.give); openGiveForm(g || null); }
+  });
   function openMyWajibs(){
     openSheet('مواجيبي', () => {
       const groups = {};
-      for (const v of myWajibs()) (groups[v.eventKey] = groups[v.eventKey] || []).push(v);
+      for (const v of myWajibs()){ const w0 = findW(v.eventKey); if (w0 && w0.archive && w0.owner === myId) continue; (groups[v.eventKey] = groups[v.eventKey] || []).push(v); }
       const keys = Object.keys(groups).sort((a,b) => { const wa = findW(a), wb = findW(b); return (wb ? wb.date : '') < (wa ? wa.date : '') ? -1 : 1; });
       const mg = events.filter(w => isActive(w) && isSideMgr(w));
       $('sheetBody').innerHTML = (mg.length ? '<h3 class="sec-t" style="margin-top:0">كشوف أديرها</h3>'+mg.map(w => '<button class="wj" data-open="'+esc(w.key)+'" style="width:100%;text-align:right"><span class="who"><b>'+esc(w.title)+'</b><span class="meta">'+esc(fullDate(w.date))+'، '+ledgerSides(w).map(k => 'كشف '+SIDES[k]).join(' و')+'</span></span><span class="amt">'+ledgerList(w).length+' اسم</span></button>').join('')+'<h3 class="sec-t">مواجيبي</h3>' : '')+(keys.length ? keys.map(k => { const w = findW(k), vs = groups[k], c = vs.filter(v => v.kind === 'cash').reduce((a,v) => a + (Number(v.amount)||0), 0);
         return '<button class="wj" data-mw="'+esc(vs[0].key)+'" style="width:100%;text-align:right"><span class="who"><b>'+esc(w ? w.title : 'مناسبة محذوفة')+'</b><span class="meta">'+esc(w ? fullDate(w.date) : '')+'، '+vs.length+' اسم</span></span><span class="amt">'+fmtN(c)+' ريال</span></button>'; }).join('')
-        : '<div class="empty">ما سجّلت أي واجب بعد. افتح المناسبة من صفحة المناسبات واضغط «سجّل واجبك».</div>')+
+        : '<p class="meta" style="margin:0">ما سجّلت واجباً في مناسبات التطبيق بعد. افتح المناسبة واضغط «سجّل واجبك».</p>')+
+        (() => { const gl = (givesDoc.list || []).slice().sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1), tot = gl.filter(g => g.kind === 'cash').reduce((a,g) => a + (Number(g.amount)||0), 0);
+          const arc = events.filter(w => w.archive && ownedHere(w)).sort((a,b) => a.date < b.date ? 1 : -1);
+          return '<h3 class="sec-t">مناسباتي السابقة (توثيق ما وصلني)</h3>'+(arc.length ? arc.map(w => { const l = wajibsOf(w), c = l.filter(v => v.kind === 'cash').reduce((a,v) => a + (Number(v.amount)||0), 0); return '<button class="wj" data-open="'+esc(w.key)+'" style="width:100%;text-align:right"><span class="who"><b>'+esc(w.title)+'</b><span class="meta">'+esc(fullDate(w.date))+'، '+l.length+' اسم</span></span><span class="amt">'+fmtN(c)+' ريال</span></button>'; }).join('') : '<p class="meta" style="margin:0">سجّل مناسبة صارت قبل، وأضف المواجيب اللي وصلتك فيها.</p>')+
+            '<div class="row-btns"><button class="btn" data-pastev="1">+ توثيق مواجيب مناسبة سابقة</button></div>'+
+            '<h3 class="sec-t">مواجيب قدّمتها خارج التطبيق'+(gl.length ? ' ('+gl.length+'، '+fmtN(tot)+' ريال)' : '')+'</h3>'+(gl.length ? gl.map(g => '<button class="wj" data-give="'+esc(g.id)+'" style="width:100%;text-align:right"><span class="who"><b>'+esc(g.host)+'</b><span class="meta">'+esc(tName(g.type))+'، '+esc(g.date ? fullDate(g.date) : '')+(g.by ? '، باسم '+esc(g.by) : '')+'</span></span><span class="amt">'+(g.kind === 'cash' ? fmtN(g.amount)+' ريال' : esc(g.desc || WJ_KINDS[g.kind] || ''))+'</span></button>').join('') : '<p class="meta" style="margin:0">سجّل المواجيب اللي قدّمتها في مناسبات مو في التطبيق، عشان يكون عندك سجل كامل.</p>')+
+            '<div class="row-btns"><button class="btn" data-give="">+ توثيق واجب قدّمته</button></div>'; })()+
         '<div class="row-btns"><button class="btn primary" id="goEv">المناسبات</button><button class="btn" id="closeS">إغلاق</button></div>';
       $('closeS').onclick = closeSheet;
       $('goEv').onclick = () => { closeSheet(); show('events'); };
@@ -4385,10 +4455,10 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   }
   const saveContacts = () => savePriv('contacts', contactsDoc);
   const saveInvites = () => savePriv('invites', invitesDoc);
-  function saveLocal(){ try { localStorage.setItem(LOCAL_KEY, JSON.stringify({userDocs, hallsBy, hallOps, hostMsgs, contactsDoc, invitesDoc, settings, adsBy, wajibBy, wajibRecv, providersBy, svcReqBy, svcOpsBy, payDoc, profDoc, payPub, credDoc, exportPay, ticketsBy, reviewsBy, rsvpBy})); } catch(e){} }
+  function saveLocal(){ try { localStorage.setItem(LOCAL_KEY, JSON.stringify({userDocs, hallsBy, hallOps, hostMsgs, contactsDoc, invitesDoc, settings, adsBy, wajibBy, wajibRecv, providersBy, svcReqBy, svcOpsBy, payDoc, profDoc, payPub, credDoc, exportPay, ticketsBy, reviewsBy, rsvpBy, givesDoc})); } catch(e){} }
   function startLocal(){
     mode = 'local'; role = 'owner'; myId = 'local'; privReady = true;
-    try { const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}'); userDocs = v.userDocs || {}; hallsBy = v.hallsBy || {}; hallOps = v.hallOps || {}; hostMsgs = v.hostMsgs || {}; contactsDoc = v.contactsDoc || contactsDoc; invitesDoc = v.invitesDoc || invitesDoc; settings = Object.assign({}, DEF_SETTINGS, v.settings || {}); adsBy = v.adsBy || {}; wajibBy = v.wajibBy || {}; wajibRecv = v.wajibRecv || {}; providersBy = v.providersBy || {}; svcReqBy = v.svcReqBy || {}; svcOpsBy = v.svcOpsBy || {}; if (v.payDoc) payDoc = Object.assign({}, payDoc, v.payDoc); payPub = v.payPub || {}; credDoc = v.credDoc || null; exportPay = v.exportPay || {}; ticketsBy = v.ticketsBy || {}; reviewsBy = v.reviewsBy || {}; rsvpBy = v.rsvpBy || {}; if (v.profDoc) profDoc = Object.assign({}, profDoc, v.profDoc); } catch(e){}
+    try { const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}'); userDocs = v.userDocs || {}; hallsBy = v.hallsBy || {}; hallOps = v.hallOps || {}; hostMsgs = v.hostMsgs || {}; contactsDoc = v.contactsDoc || contactsDoc; invitesDoc = v.invitesDoc || invitesDoc; settings = Object.assign({}, DEF_SETTINGS, v.settings || {}); adsBy = v.adsBy || {}; wajibBy = v.wajibBy || {}; wajibRecv = v.wajibRecv || {}; providersBy = v.providersBy || {}; svcReqBy = v.svcReqBy || {}; svcOpsBy = v.svcOpsBy || {}; if (v.payDoc) payDoc = Object.assign({}, payDoc, v.payDoc); payPub = v.payPub || {}; credDoc = v.credDoc || null; exportPay = v.exportPay || {}; ticketsBy = v.ticketsBy || {}; reviewsBy = v.reviewsBy || {}; rsvpBy = v.rsvpBy || {}; if (v.givesDoc) givesDoc = v.givesDoc; if (v.profDoc) profDoc = Object.assign({}, profDoc, v.profDoc); } catch(e){}
     applyBrand();
     rebuild(); render(); tryAutoLogin();
   }
@@ -4448,6 +4518,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
       let got = 0; const done = () => { if (++got >= 2){ privReady = true; if (curView === 'invites') renderInvites(); render(); } };
       db.doc('data/users/' + myId + '/contacts').onSnapshot(s => { if (s.exists){ const v = s.data(); contactsDoc = {list: v.list || [], groups: v.groups || []}; } if (!privReady) done(); else if (curView === 'invites' && !$('sheet').classList.contains('open')) renderInvites(); }, () => done());
       db.doc('data/users/' + myId + '/cred').onSnapshot(s => { credDoc = s.exists ? s.data() : null; if (!credLoaded){ credLoaded = true; afterRoles(); } }, () => { credLoaded = true; afterRoles(); });
+      db.doc('data/users/' + myId + '/gives').onSnapshot(s => { givesDoc = s.exists ? Object.assign({list: []}, s.data()) : {list: []}; }, () => {});
       db.doc('data/users/' + myId + '/pay').onSnapshot(s => { if (s.exists) payDoc = Object.assign({}, payDoc, s.data()); }, () => {});
       db.doc('data/users/' + myId + '/profile').onSnapshot(s => { if (s.exists) profDoc = Object.assign({}, profDoc, s.data()); }, () => {});
       db.doc('data/users/' + myId + '/wjorder').onSnapshot(s => { if (s.exists){ const v = s.data(); if (v && v.map){ wjOrder = Object.assign({}, v.map); try { localStorage.setItem('rahaba-wjorder', JSON.stringify(wjOrder)); } catch(e){} } } }, () => {});

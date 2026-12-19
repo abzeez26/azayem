@@ -142,6 +142,9 @@ a.btn{color:var(--ink)}
 .onb .dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
 .onb .dots i.on{background:var(--green);width:20px;border-radius:4px}
 .legal{font-size:.92rem;line-height:1.9;white-space:pre-wrap}
+.wa-fab{position:fixed;z-index:19;bottom:calc(84px + env(safe-area-inset-bottom));left:max(14px,calc(50% - 266px));width:56px;height:56px;border-radius:50%;background:#25D366;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.22);transition:transform .15s}
+.wa-fab:active{transform:scale(.92)}.wa-fab[hidden]{display:none}
+body.sheet-open .wa-fab{display:none}
 .wa-sup{background:#1F8B4C!important;border-color:#1F8B4C!important;color:#fff!important;text-decoration:none;font-weight:800}
 #supWaBox .f{width:100%;box-sizing:border-box}
 #stTxtBox .f{width:100%;max-width:100%;box-sizing:border-box}#stTxtBox textarea.f{resize:vertical}
@@ -636,6 +639,7 @@ details.uperm summary{cursor:pointer;color:var(--gold-ink);font-size:.88rem;marg
 </div>
 
 <nav class="tabbar" id="tabbar" aria-label="التنقل"></nav>
+<a id="waFab" class="wa-fab" hidden target="_blank" rel="noopener" aria-label="تواصل مع الدعم الفني واتساب" title="الدعم الفني واتساب"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg></a>
 
 <div class="backdrop" id="bd"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
@@ -1064,6 +1068,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   let sheetRender = null;
   function render(){
     if (pendingEv && appRole) setTimeout(openPendingEv, 0);
+    try { updateWaFab(); } catch(e){}
     const n = counts();
     $('bell').hidden = !can('feat.notifs') && !n;
     const rn = n + (can('feat.notifs') ? unseenReminders().length + feedUnread() : 0);
@@ -2136,9 +2141,9 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   // ---------- sheet ----------
   function openSheet(title, fn, live){
     $('sheetTitle').textContent = title; fn(); sheetRender = live ? fn : null;
-    $('bd').classList.add('open'); $('sheet').classList.add('open');
+    $('bd').classList.add('open'); $('sheet').classList.add('open'); document.body.classList.add('sheet-open');
   }
-  function closeSheet(){ $('bd').classList.remove('open'); $('sheet').classList.remove('open'); sheetRender = null; }
+  function closeSheet(){ $('bd').classList.remove('open'); $('sheet').classList.remove('open'); document.body.classList.remove('sheet-open'); sheetRender = null; }
   $('bd').onclick = closeSheet;
   $('sheetX').onclick = closeSheet;
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
@@ -3038,6 +3043,17 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   }
   const tkChip = t => '<span class="st '+TK_S[t.status || 'open'].c+'">'+TK_S[t.status || 'open'].t+'</span>';
   // ---- واتساب الدعم الفني ----
+  function supportWaLink(ctx){
+    const q = requestsMap[myId] || rolesMap[myId] || {};
+    const msg = (settings.supportWaMsg || 'السلام عليكم، أحتاج مساعدة في تطبيق {app}.').replace(/\{app\}/g, settings.appName || 'رحابة') +
+      ((q.name || myName) ? '\nالاسم: ' + (q.name || myName) : '') + (q.phone ? '\nالجوال: ' + q.phone : '') + (ctx ? '\n' + ctx : '');
+    return waLink(settings.supportWa, msg);
+  }
+  function updateWaFab(){
+    const f = $('waFab'); if (!f) return;
+    const on = !!settings.supportWa && settings.supportWaFab !== false && $('gate').hidden && !!appRole && appRole !== 'admin';
+    f.hidden = !on; if (on) f.href = supportWaLink();
+  }
   function supportWaHtml(ctx){
     if (!settings.supportWa) return '';
     const q = requestsMap[myId] || rolesMap[myId] || {};
@@ -3124,6 +3140,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         '<p class="meta" style="margin:6px 0 0">يظهر للمستخدمين زر «تواصل مع الدعم الفني واتساب» في صفحة الدعم الفني، ويفتح محادثة مع هذا الرقم ومعها اسم المستخدم وجواله.</p>'+
         '<label class="l" for="swNum">رقم الواتساب</label><input class="f" id="swNum" type="tel" dir="ltr" style="text-align:right" placeholder="05xxxxxxxx" value="'+esc(settings.supportWa || '')+'">'+
         '<label class="l" for="swMsg">الرسالة الافتتاحية <span class="opt">(اكتب {app} لاسم التطبيق)</span></label><input class="f" id="swMsg" value="'+esc(settings.supportWaMsg || 'السلام عليكم، أحتاج مساعدة في تطبيق {app}.')+'">'+
+        '<label class="meta" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="swFab" style="width:20px;height:20px;accent-color:var(--green)"'+(settings.supportWaFab !== false ? ' checked' : '')+'>إظهار زر واتساب العائم في كل صفحات التطبيق</label>'+
         '<label class="l" for="swHrs">أوقات الرد <span class="opt">(اختياري)</span></label><input class="f" id="swHrs" placeholder="مثال: يومياً من 4 العصر إلى 11 الليل" value="'+esc(settings.supportHours || '')+'">'+
         '<div class="err" id="swErr"></div><div class="row-btns"><button class="btn primary" id="swSave">حفظ</button>'+(settings.supportWa ? '<button class="btn" id="swOff">إيقاف</button>' : '')+'</div></details>'+
         '<div class="prov-f">'+Object.keys(F).map(k => '<button data-tkf="'+k+'" class="'+(tkF===k?'on':'')+'">'+F[k]+' ('+cnt(k)+')</button>').join('')+'</div>'+
@@ -3131,7 +3148,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         '<div class="row-btns"><button class="btn" id="closeS">إغلاق</button></div>';
       $('closeS').onclick = closeSheet;
       $('swSave').onclick = () => { const n = $('swNum').value.trim(); if (n && intlPhone(n).length < 11){ $('swErr').textContent = 'رقم الجوال غير صحيح.'; return; }
-        saveSettings({supportWa: n, supportWaMsg: $('swMsg').value.trim(), supportHours: $('swHrs').value.trim()}); toast(n ? 'تم تفعيل واتساب الدعم' : 'تم الحفظ'); setTimeout(openSupportAdmin, 200); };
+        saveSettings({supportWa: n, supportWaMsg: $('swMsg').value.trim(), supportHours: $('swHrs').value.trim(), supportWaFab: $('swFab').checked}); toast(n ? 'تم تفعيل واتساب الدعم' : 'تم الحفظ'); setTimeout(openSupportAdmin, 200); };
       const so = $('swOff'); if (so) so.onclick = () => { saveSettings({supportWa: ''}); toast('تم إيقاف واتساب الدعم'); setTimeout(openSupportAdmin, 200); };
       $('sheetBody').querySelectorAll('[data-tkf]').forEach(b => b.onclick = () => { tkF = b.dataset.tkf; openSupportAdmin(); });
       $('sheetBody').querySelectorAll('[data-tka]').forEach(b => b.onclick = () => { const [u, id] = b.dataset.tka.split('#'); openTicket(u, id, true); });

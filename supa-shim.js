@@ -144,7 +144,9 @@
     $('sbBody').innerHTML =
       '<p class="meta">إذا سجّلت بريدك الإلكتروني نرسل لك رابطاً لتعيين كلمة مرور جديدة. وإذا سجّلت برقم الجوال فقط، تواصل مع مسؤول التطبيق ليعيد تعيينها لك.</p>' +
       '<label for="sbFE">البريد الإلكتروني المسجّل</label><input id="sbFE" class="ltr" type="email">' +
-      '<div class="err" id="sbE"></div><button class="go" id="sbGo">أرسل الرابط</button><div style="text-align:center"><button class="lnk" id="sbBack">رجوع</button></div>';
+      '<div class="err" id="sbE"></div><button class="go" id="sbGo">أرسل الرابط</button>' +
+      (CFG.supportWhatsapp ? '<a class="go" style="display:block;text-align:center;text-decoration:none;background:#1F8B4C;margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/' + intlPhone(CFG.supportWhatsapp) + '?text=' + encodeURIComponent('السلام عليكم، نسيت كلمة المرور في تطبيق ' + (CFG.appName || 'رحابة') + '، ورقم جوالي المسجّل: ') + '">سجّلت برقم الجوال؟ تواصل مع الدعم واتساب</a>' : '') +
+      '<div style="text-align:center"><button class="lnk" id="sbBack">رجوع</button></div>';
     $('sbBack').onclick = () => showAuth('in');
     $('sbGo').onclick = async () => {
       const em = $('sbFE').value.trim().toLowerCase();

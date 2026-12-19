@@ -142,6 +142,9 @@ a.btn{color:var(--ink)}
 .onb .dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
 .onb .dots i.on{background:var(--green);width:20px;border-radius:4px}
 .legal{font-size:.92rem;line-height:1.9;white-space:pre-wrap}
+.wa-sup{background:#1F8B4C!important;border-color:#1F8B4C!important;color:#fff!important;text-decoration:none;font-weight:800}
+#supWaBox .f{width:100%;box-sizing:border-box}
+#stTxtBox .f{width:100%;max-width:100%;box-sizing:border-box}#stTxtBox textarea.f{resize:vertical}
 
 /* Detail */
 .d-hero{height:300px;background:var(--green-2) center/cover no-repeat;position:relative;padding:16px;display:flex;justify-content:space-between;align-items:flex-start}
@@ -2800,7 +2803,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     try {
       if (mode === 'shared'){
         for (const c of MY_COLS){ try { await db.doc(c + '/' + myId).delete(); } catch(e){} }
-        for (const n of ['pay','profile','cred','favs','wjorder','contacts','invites','gives']){ try { await db.doc('data/users/' + myId + '/' + n).delete(); } catch(e){} }
+        for (const n of ['pay','profile','cred','favs','wjorder','contacts','invites','gives','sttxt']){ try { await db.doc('data/users/' + myId + '/' + n).delete(); } catch(e){} }
         if (SUPA){ await window.RAHABA.deleteMe(); toast('تم حذف حسابك وبياناتك'); setTimeout(() => location.reload(), 1200); return; }
       } else {
         for (const o of [userDocs, hallsBy, hallOps, hostMsgs, adsBy, wajibBy, wajibRecv, providersBy, svcReqBy, svcOpsBy, payPub, reviewsBy, rsvpBy]) delete o[myId];
@@ -3034,10 +3037,19 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     return mapPut('tickets', uid, id, val);
   }
   const tkChip = t => '<span class="st '+TK_S[t.status || 'open'].c+'">'+TK_S[t.status || 'open'].t+'</span>';
+  // ---- واتساب الدعم الفني ----
+  function supportWaHtml(ctx){
+    if (!settings.supportWa) return '';
+    const q = requestsMap[myId] || rolesMap[myId] || {};
+    const msg = (settings.supportWaMsg || 'السلام عليكم، أحتاج مساعدة في تطبيق {app}.') .replace(/\{app\}/g, settings.appName || 'رحابة') +
+      ((q.name || myName) ? '\nالاسم: ' + (q.name || myName) : '') + (q.phone ? '\nالجوال: ' + q.phone : '') + (ctx ? '\n' + ctx : '');
+    return '<a class="btn block wa-sup" target="_blank" rel="noopener" href="'+esc(waLink(settings.supportWa, msg))+'"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="vertical-align:-4px;margin-inline-end:6px"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>تواصل مع الدعم الفني واتساب</a>'+
+      (settings.supportHours ? '<p class="meta" style="margin:4px 0 0;text-align:center">أوقات الرد: '+esc(settings.supportHours)+'</p>' : '');
+  }
   function openSupport(){
     openSheet('الدعم الفني والشكاوى', () => {
       const list = myTickets();
-      $('sheetBody').innerHTML = '<button class="btn primary block" id="tkNew">+ طلب دعم أو شكوى جديدة</button>'+
+      $('sheetBody').innerHTML = (settings.supportWa ? supportWaHtml()+'<p class="meta" style="text-align:center;margin:8px 0">أو ارفع طلباً مكتوباً هنا ونرد عليك داخل التطبيق</p>' : '')+'<button class="btn primary block" id="tkNew">+ طلب دعم أو شكوى جديدة</button>'+
         (list.length ? list.map(t => '<button class="tk" data-tk="'+esc(t.uid)+'#'+esc(t.id)+'"><span class="tt"><b>'+esc(t.subject)+(t.unreadUser ? '<span class="dot" aria-label="رد جديد"></span>' : '')+'</b>'+tkChip(t)+'</span><small class="meta">'+esc(TK_T[t.type] || '')+'، رقم '+esc(t.no || '')+'، '+esc(stampOf(t.last || t.at))+'</small></button>').join('') : '<div class="empty">ما عندك طلبات سابقة. إذا واجهتك مشكلة أو عندك شكوى أو اقتراح، اكتبه لنا ويوصل لمسؤول التطبيق.</div>')+
         '<div class="row-btns"><button class="btn" id="closeS">إغلاق</button></div>';
       $('closeS').onclick = closeSheet;
@@ -3086,7 +3098,8 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         (adminView ? '<label class="l" for="tkSt">حالة الطلب</label><select class="f" id="tkSt">'+Object.keys(TK_S).map(k => '<option value="'+k+'"'+((t.status||'open')===k?' selected':'')+'>'+TK_S[k].t+'</option>').join('')+'</select>' : '')+
         '<div class="err" id="tkErr"></div><div class="row-btns">'+(t.status !== 'closed' || adminView ? '<button class="btn primary" id="tkReply">'+(adminView ? 'إرسال الرد وحفظ الحالة' : 'إرسال')+'</button>' : '')+
         (!adminView && t.status !== 'closed' ? '<button class="btn" id="tkClose">إغلاق الطلب</button>' : '')+'<button class="btn" id="tkBack">رجوع</button></div>'+
-        (adminView && t.phone ? waBtn(t.phone, 'السلام عليكم ' + (t.name || '') + '، بخصوص طلبك رقم ' + (t.no || '') + ' في تطبيق ' + (settings.appName || 'رحابة'), 'تواصل واتساب') : '');
+        (adminView && t.phone ? waBtn(t.phone, 'السلام عليكم ' + (t.name || '') + '، بخصوص طلبك رقم ' + (t.no || '') + ' في تطبيق ' + (settings.appName || 'رحابة'), 'تواصل واتساب') : '')+
+        (!adminView && settings.supportWa && t.status !== 'closed' ? '<div style="margin-top:10px">'+supportWaHtml('بخصوص طلبي رقم ' + (t.no || '') + ': ' + (t.subject || ''))+'</div>' : '');
       $('tkBack').onclick = () => adminView ? openSupportAdmin() : openSupport();
       const rp = $('tkReply'); if (rp) rp.onclick = async () => {
         const txt = $('tkRep').value.trim(), st = adminView ? $('tkSt').value : (t.status === 'closed' ? 'open' : t.status);
@@ -3107,10 +3120,19 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
       const F = {open:'مفتوحة', progress:'قيد المعالجة', closed:'مغلقة', complaint:'الشكاوى', all:'الكل'};
       const cnt = k => k === 'all' ? all.length : k === 'complaint' ? all.filter(t => t.type === 'complaint' && t.status !== 'closed').length : all.filter(t => (t.status || 'open') === k).length;
       const list = tkF === 'all' ? all : tkF === 'complaint' ? all.filter(t => t.type === 'complaint') : all.filter(t => (t.status || 'open') === tkF);
-      $('sheetBody').innerHTML = '<div class="prov-f">'+Object.keys(F).map(k => '<button data-tkf="'+k+'" class="'+(tkF===k?'on':'')+'">'+F[k]+' ('+cnt(k)+')</button>').join('')+'</div>'+
+      $('sheetBody').innerHTML = '<details class="f-card" id="supWaBox"'+(settings.supportWa ? '' : ' open')+'><summary style="font-weight:800;cursor:pointer">واتساب الدعم الفني'+(settings.supportWa ? ': <span dir="ltr">'+esc(settings.supportWa)+'</span>' : ' (غير مفعّل)')+'</summary>'+
+        '<p class="meta" style="margin:6px 0 0">يظهر للمستخدمين زر «تواصل مع الدعم الفني واتساب» في صفحة الدعم الفني، ويفتح محادثة مع هذا الرقم ومعها اسم المستخدم وجواله.</p>'+
+        '<label class="l" for="swNum">رقم الواتساب</label><input class="f" id="swNum" type="tel" dir="ltr" style="text-align:right" placeholder="05xxxxxxxx" value="'+esc(settings.supportWa || '')+'">'+
+        '<label class="l" for="swMsg">الرسالة الافتتاحية <span class="opt">(اكتب {app} لاسم التطبيق)</span></label><input class="f" id="swMsg" value="'+esc(settings.supportWaMsg || 'السلام عليكم، أحتاج مساعدة في تطبيق {app}.')+'">'+
+        '<label class="l" for="swHrs">أوقات الرد <span class="opt">(اختياري)</span></label><input class="f" id="swHrs" placeholder="مثال: يومياً من 4 العصر إلى 11 الليل" value="'+esc(settings.supportHours || '')+'">'+
+        '<div class="err" id="swErr"></div><div class="row-btns"><button class="btn primary" id="swSave">حفظ</button>'+(settings.supportWa ? '<button class="btn" id="swOff">إيقاف</button>' : '')+'</div></details>'+
+        '<div class="prov-f">'+Object.keys(F).map(k => '<button data-tkf="'+k+'" class="'+(tkF===k?'on':'')+'">'+F[k]+' ('+cnt(k)+')</button>').join('')+'</div>'+
         (list.length ? list.map(t => '<button class="tk" data-tka="'+esc(t.uid)+'#'+esc(t.id)+'"><span class="tt"><b>'+esc(t.subject)+(t.unreadAdmin ? '<span class="dot" aria-label="جديد"></span>' : '')+'</b>'+tkChip(t)+'</span><small class="meta">'+esc(TK_T[t.type] || '')+'، '+esc(t.name || 'مستخدم')+'، رقم '+esc(t.no || '')+'، '+esc(stampOf(t.last || t.at))+'</small></button>').join('') : '<div class="empty">ما فيه طلبات هنا.</div>')+
         '<div class="row-btns"><button class="btn" id="closeS">إغلاق</button></div>';
       $('closeS').onclick = closeSheet;
+      $('swSave').onclick = () => { const n = $('swNum').value.trim(); if (n && intlPhone(n).length < 11){ $('swErr').textContent = 'رقم الجوال غير صحيح.'; return; }
+        saveSettings({supportWa: n, supportWaMsg: $('swMsg').value.trim(), supportHours: $('swHrs').value.trim()}); toast(n ? 'تم تفعيل واتساب الدعم' : 'تم الحفظ'); setTimeout(openSupportAdmin, 200); };
+      const so = $('swOff'); if (so) so.onclick = () => { saveSettings({supportWa: ''}); toast('تم إيقاف واتساب الدعم'); setTimeout(openSupportAdmin, 200); };
       $('sheetBody').querySelectorAll('[data-tkf]').forEach(b => b.onclick = () => { tkF = b.dataset.tkf; openSupportAdmin(); });
       $('sheetBody').querySelectorAll('[data-tka]').forEach(b => b.onclick = () => { const [u, id] = b.dataset.tka.split('#'); openTicket(u, id, true); });
     });
@@ -3630,6 +3652,15 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   document.addEventListener('click', e => { const xp = e.target.closest('[data-expay]'); if (xp){ const w0 = findW(xp.dataset.expay); if (w0) openExportPay(w0); return; } });
   document.addEventListener('click', e => { const b = e.target.closest('[data-wjr]'); if (b){ e.preventDefault(); openReceipt(b.dataset.wjr); } const r = e.target.closest('[data-rcv]'); if (r){ const v = allWajibs().find(x => x.key === r.dataset.rcv); if (v && v.rcpt) openSheet('إيصال التحويل', () => { $('sheetBody').innerHTML = '<p class="meta" style="margin-top:0">'+esc(v.giver)+'، '+esc(wjValue(v))+(v.from ? '، من '+esc(v.from) : '')+(v.ref ? '، رقم العملية <span dir="ltr">'+esc(v.ref)+'</span>' : '')+'</p><img class="rcpt-img" alt="إيصال التحويل" src="'+v.rcpt+'"><div class="row-btns"><button class="btn" id="closeS">رجوع</button></div>'; $('closeS').onclick = () => { const w = findW(v.eventKey); if (w) openLedger(w); else closeSheet(); }; }, true); } const sa = e.target.closest('[data-sendacct]'); if (sa){ const v = allWajibs().find(x => x.key === sa.dataset.sendacct); if (!v) return; if (!payDoc.iban && !payDoc.stc){ toast('أضف بيانات حسابك أولاً من «بياناتي وبيانات الدفع»'); openProfile(); return; } const w = findW(v.eventKey); window.open(waLink(v.gphone, 'هلا ' + v.giver + '، الله يجزاك خير. بيانات الحساب لتحويل الواجب' + (w ? ' (' + w.title + ')' : '') + ':' + (payDoc.holder ? '\nالاسم: ' + payDoc.holder : '') + (payDoc.bank ? '\nالبنك: ' + payDoc.bank : '') + (payDoc.iban ? '\nالآيبان: ' + payDoc.iban : '') + (payDoc.stc ? '\nSTC Pay: ' + payDoc.stc : '')), '_blank'); } });
   // بيان المواجيب (جدول): تهنئة، أسماء ومبالغ، مجموع وإقفال
+  // ---- عبارات البيان القابلة للتعديل ----
+  let stTxtDoc = {ev: {}, def: {}};
+  function stDefaults(w, list){
+    const isWed = ['wedding','milka'].includes(w.type);
+    const greet = (list.find(v => v.note) || {}).note || (isWed ? WJ_DUAS[0] : 'ألف مبروك وعساها دايم الأفراح');
+    const occ = w.type === 'wedding' ? 'بمناسبة زواجكم المبارك' : w.type === 'milka' ? 'بمناسبة عقد قرانكم' : 'بمناسبة ' + tName(w.type);
+    return {body: 'السلام عليكم ورحمة الله وبركاته، نبارك لكم ' + occ + '، ' + greet, closing: isWed ? 'ألف مبروك، ودامت أفراحكم عامرة' : 'ألف مبروك، ودامت أيامكم عامرة بالأفراح'};
+  }
+  const stTxtFor = w => (stTxtDoc.ev || {})[w.key] || (stTxtDoc.def || {})[w.type] || null;
   async function drawStatement(w, list, opt){
     await fontsReady();
     opt = opt || {};
@@ -3658,7 +3689,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         const toL = opt.to === undefined ? 'إلى الأخ العزيز ' + w.host + (w.family ? ' ' + w.family : '') + ' حفظه الله' : (opt.to ? (/^إلى/.test(opt.to) ? opt.to : 'إلى ' + opt.to) : 'إلى الأخ العزيز ........................................ حفظه الله');
         y = textC(ctx, toL, W/2, y, '800 42px Tajawal', G, 1100);
         const occ = w.type === 'wedding' ? 'بمناسبة زواجكم المبارك' : w.type === 'milka' ? 'بمناسبة عقد قرانكم' : 'بمناسبة ' + tName(w.type);
-        y = textC(ctx, 'السلام عليكم ورحمة الله وبركاته، نبارك لكم ' + occ + '، ' + greet, W/2, y + 4, '600 28px Tajawal', INK, 1100);
+        y = textC(ctx, opt.body || ('السلام عليكم ورحمة الله وبركاته، نبارك لكم ' + occ + '، ' + greet), W/2, y + 4, '600 28px Tajawal', INK, 1100);
         const d = parse(w.date), where = [venueOf(w), cityOf(w)].filter(Boolean).join('، ');
         y = textC(ctx, fmtWd.format(d) + ' ' + fmtGday.format(d) + '، ' + fmtHfull.format(d) + 'هـ' + (where ? '، ' + where : ''), W/2, y, '500 23px Tajawal', MU, 1100);
         ctx.fillStyle = '#F6F1E6'; ctx.beginPath(); ctx.roundRect(W/2 - 200, y - 6, 400, 54, 27); ctx.fill();
@@ -3710,7 +3741,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         ctx.textAlign = 'right'; ctx.font = '800 30px Tajawal'; ctx.fillStyle = INK; ctx.fillText('المجموع', X2 - 30, y + 44);
         ctx.textAlign = 'left'; ctx.font = '800 34px Tajawal'; ctx.fillStyle = G; ctx.fillText(fmtN(cash) + ' ريال', X1 + 30, y + 46);
         y += 64 + 70; ctx.textAlign = 'center';
-        textC(ctx, 'ألف مبروك، ودامت أفراحكم عامرة', W/2, y, '800 40px Tajawal', G, 1060);
+        textC(ctx, opt.closing || (isWed ? 'ألف مبروك، ودامت أفراحكم عامرة' : 'ألف مبروك، ودامت أيامكم عامرة بالأفراح'), W/2, y, '800 40px Tajawal', G, 1060);
       } else {
         ctx.textAlign = 'center'; textC(ctx, 'يتبع في الصفحة التالية', W/2, y + 42, '500 24px Tajawal', MU);
       }
@@ -3999,6 +4030,13 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     openSheet(ledger ? 'بيان المواجيب المستلمة' + (sd ? '، ' + SIDES[sd] : '') : 'بيان مواجيبي' + (sd ? '، ' + SIDES[sd] : ''), () => {
       $('sheetBody').innerHTML = '<p class="meta" style="margin-top:0">'+esc(w.title)+'، '+esc(fullDate(w.date))+'</p>'+sideTabs+
         (!ledger ? '<label class="l" for="stToIn">اسم صاحب المناسبة في البيان <span class="opt">(اكتبه بالصيغة اللي تبيها)</span></label><input class="f" id="stToIn" value="'+esc(stTo[toKey] || (sd ? '' : stTo[w.key]) || '')+'" placeholder="'+(sd === 'wg' ? 'مثال: أهل العريس الكرام' : sd === 'wb' ? 'مثال: أهل العروس الكرام' : 'مثال: الأخ العزيز أبو فهد حفظه الله')+'"><div class="row-btns" style="margin-top:6px"><button class="btn" id="stToApply">تحديث البيان</button></div>' : '')+
+        (() => { const d0 = stDefaults(w, list), t0 = stTxtFor(w) || {};
+          return '<details class="f-card" id="stTxtBox"'+(stTxtFor(w) ? ' open' : '')+'><summary style="font-weight:800;cursor:pointer">✏️ تعديل عبارات البيان</summary>'+
+            (ledger ? '<label class="l" for="stToL">سطر الإهداء <span class="opt">(اتركه فاضي للافتراضي)</span></label><input class="f" id="stToL" value="'+esc(t0.to || '')+'" placeholder="'+esc('إلى الأخ العزيز ' + w.host + ' حفظه الله')+'">' : '')+
+            '<label class="l" for="stBody">نص التهنئة</label><textarea class="f" id="stBody" rows="3">'+esc(t0.body || d0.body)+'</textarea>'+
+            '<label class="l" for="stClose">الخاتمة</label><input class="f" id="stClose" value="'+esc(t0.closing || d0.closing)+'">'+
+            '<label class="meta" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="stDef" style="width:20px;height:20px;accent-color:var(--green)"'+((stTxtDoc.def || {})[w.type] && !(stTxtDoc.ev || {})[w.key] ? ' checked' : '')+'>اجعلها العبارات الافتراضية لكل بيانات '+esc(tName(w.type))+'</label>'+
+            '<div class="row-btns"><button class="btn primary" id="stTxtApply">تطبيق</button><button class="btn" id="stTxtReset">العبارات الافتراضية</button></div></details>'; })()+
         '<div class="wj-total"><span>المجموع<br><small>'+list.length+' اسم</small></span><b>'+fmtN(cash)+' ريال</b></div>'+
 
         '<div id="stImgs"><p class="meta">جارٍ تجهيز البيان…</p></div>'+
@@ -4012,7 +4050,8 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
       const ad = $('stAdd'); if (ad) ad.onclick = () => openWajibForm(w, null);
       const draw = async () => {
         if ($('stPdf')) $('stPdf').disabled = true;
-        pages = await drawStatement(w, list, ledger ? {title: sd ? 'بيان مواجيب ' + SIDES[sd] : 'بيان المواجيب المستلمة', to: sd === 'wg' ? 'إلى أهل العريس الكرام' : sd === 'wb' ? 'إلى أهل العروس الكرام' : undefined, preview: !exportUnlocked(w)} : {to: stTo[toKey] || (sd === 'wg' ? 'إلى أهل العريس الكرام' : sd === 'wb' ? 'إلى أهل العروس الكرام' : (stTo[w.key] || '')), title: sd ? 'بيان مواجيب ' + SIDES[sd] : undefined, preview: !exportUnlocked(w)});
+        const tx = stTxtFor(w) || {};
+        pages = await drawStatement(w, list, Object.assign(ledger ? {title: sd ? 'بيان مواجيب ' + SIDES[sd] : 'بيان المواجيب المستلمة', to: sd === 'wg' ? 'إلى أهل العريس الكرام' : sd === 'wb' ? 'إلى أهل العروس الكرام' : undefined, preview: !exportUnlocked(w)} : {to: stTo[toKey] || (sd === 'wg' ? 'إلى أهل العريس الكرام' : sd === 'wb' ? 'إلى أهل العروس الكرام' : (stTo[w.key] || '')), title: sd ? 'بيان مواجيب ' + SIDES[sd] : undefined, preview: !exportUnlocked(w)}, {body: tx.body || undefined, closing: tx.closing || undefined}, ledger && tx.to ? {to: tx.to} : {}));
         const box = $('stImgs'); if (!box) return;
         box.innerHTML = pages.map((c,i) => '<img class="card-img" alt="صفحة '+(i+1)+' من البيان" src="'+c.toDataURL('image/jpeg', 0.85)+'">').join('');
         if ($('stPdf')) $('stPdf').disabled = false; if ($('stShare')) $('stShare').disabled = false;
@@ -4021,6 +4060,18 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
       if ($('stShare')) $('stShare').onclick = () => !exportUnlocked(w) ? openExportPay(w) : pages.length && savePdf((ledger ? 'بيان-مواجيب-' + safeName(w.host) : 'مواجيب-' + safeName(by || w.host)) + (sd ? '-' + safeName(SIDES[sd]) : '') + '.pdf', pages, true);
       if ($('stPdf')) $('stPdf').onclick = () => !exportUnlocked(w) ? openExportPay(w) : pages.length && savePdf((ledger ? 'بيان-مواجيب-' + safeName(w.host) : 'مواجيب-' + safeName(by || w.host)) + (sd ? '-' + safeName(SIDES[sd]) : '') + '.pdf', pages);
       $('sheetBody').querySelectorAll('[data-sts]').forEach(b => b.onclick = () => openStatement(w, owner, ledger, b.dataset.sts));
+      const saveTxt = () => { savePriv('sttxt', stTxtDoc); if (mode !== 'shared') saveLocal(); };
+      $('stTxtApply').onclick = () => {
+        const d0 = stDefaults(w, list), v = {body: $('stBody').value.trim(), closing: $('stClose').value.trim()};
+        if ($('stToL')) v.to = $('stToL').value.trim();
+        if (v.body === d0.body) v.body = ''; if (v.closing === d0.closing) v.closing = '';
+        const empty = !v.body && !v.closing && !v.to;
+        stTxtDoc = {ev: Object.assign({}, stTxtDoc.ev), def: Object.assign({}, stTxtDoc.def)};
+        if ($('stDef').checked){ if (empty) delete stTxtDoc.def[w.type]; else stTxtDoc.def[w.type] = {body: v.body, closing: v.closing}; delete stTxtDoc.ev[w.key]; if (v.to) stTxtDoc.ev[w.key] = Object.assign({}, stTxtDoc.def[w.type] || {}, {to: v.to}); }
+        else { if (empty) delete stTxtDoc.ev[w.key]; else stTxtDoc.ev[w.key] = v; }
+        saveTxt(); toast('تم تحديث البيان'); draw();
+      };
+      $('stTxtReset').onclick = () => { stTxtDoc = {ev: Object.assign({}, stTxtDoc.ev), def: Object.assign({}, stTxtDoc.def)}; delete stTxtDoc.ev[w.key]; delete stTxtDoc.def[w.type]; saveTxt(); const d0 = stDefaults(w, list); $('stBody').value = d0.body; $('stClose').value = d0.closing; if ($('stToL')) $('stToL').value = ''; $('stDef').checked = false; toast('رجعت العبارات الافتراضية'); draw(); };
       const ta = $('stToApply'); if (ta) ta.onclick = () => { stTo[toKey] = $('stToIn').value.trim(); try { localStorage.setItem('rahaba-stto', JSON.stringify(stTo)); } catch(e){} draw(); };
       if (list.length) draw(); else $('stImgs').innerHTML = '<div class="empty">ما فيه مواجيب مسجّلة.</div>';
     });
@@ -4455,10 +4506,10 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   }
   const saveContacts = () => savePriv('contacts', contactsDoc);
   const saveInvites = () => savePriv('invites', invitesDoc);
-  function saveLocal(){ try { localStorage.setItem(LOCAL_KEY, JSON.stringify({userDocs, hallsBy, hallOps, hostMsgs, contactsDoc, invitesDoc, settings, adsBy, wajibBy, wajibRecv, providersBy, svcReqBy, svcOpsBy, payDoc, profDoc, payPub, credDoc, exportPay, ticketsBy, reviewsBy, rsvpBy, givesDoc})); } catch(e){} }
+  function saveLocal(){ try { localStorage.setItem(LOCAL_KEY, JSON.stringify({userDocs, hallsBy, hallOps, hostMsgs, contactsDoc, invitesDoc, settings, adsBy, wajibBy, wajibRecv, providersBy, svcReqBy, svcOpsBy, payDoc, profDoc, payPub, credDoc, exportPay, ticketsBy, reviewsBy, rsvpBy, givesDoc, stTxtDoc})); } catch(e){} }
   function startLocal(){
     mode = 'local'; role = 'owner'; myId = 'local'; privReady = true;
-    try { const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}'); userDocs = v.userDocs || {}; hallsBy = v.hallsBy || {}; hallOps = v.hallOps || {}; hostMsgs = v.hostMsgs || {}; contactsDoc = v.contactsDoc || contactsDoc; invitesDoc = v.invitesDoc || invitesDoc; settings = Object.assign({}, DEF_SETTINGS, v.settings || {}); adsBy = v.adsBy || {}; wajibBy = v.wajibBy || {}; wajibRecv = v.wajibRecv || {}; providersBy = v.providersBy || {}; svcReqBy = v.svcReqBy || {}; svcOpsBy = v.svcOpsBy || {}; if (v.payDoc) payDoc = Object.assign({}, payDoc, v.payDoc); payPub = v.payPub || {}; credDoc = v.credDoc || null; exportPay = v.exportPay || {}; ticketsBy = v.ticketsBy || {}; reviewsBy = v.reviewsBy || {}; rsvpBy = v.rsvpBy || {}; if (v.givesDoc) givesDoc = v.givesDoc; if (v.profDoc) profDoc = Object.assign({}, profDoc, v.profDoc); } catch(e){}
+    try { const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}'); userDocs = v.userDocs || {}; hallsBy = v.hallsBy || {}; hallOps = v.hallOps || {}; hostMsgs = v.hostMsgs || {}; contactsDoc = v.contactsDoc || contactsDoc; invitesDoc = v.invitesDoc || invitesDoc; settings = Object.assign({}, DEF_SETTINGS, v.settings || {}); adsBy = v.adsBy || {}; wajibBy = v.wajibBy || {}; wajibRecv = v.wajibRecv || {}; providersBy = v.providersBy || {}; svcReqBy = v.svcReqBy || {}; svcOpsBy = v.svcOpsBy || {}; if (v.payDoc) payDoc = Object.assign({}, payDoc, v.payDoc); payPub = v.payPub || {}; credDoc = v.credDoc || null; exportPay = v.exportPay || {}; ticketsBy = v.ticketsBy || {}; reviewsBy = v.reviewsBy || {}; rsvpBy = v.rsvpBy || {}; if (v.givesDoc) givesDoc = v.givesDoc; if (v.stTxtDoc) stTxtDoc = v.stTxtDoc; if (v.profDoc) profDoc = Object.assign({}, profDoc, v.profDoc); } catch(e){}
     applyBrand();
     rebuild(); render(); tryAutoLogin();
   }
@@ -4518,6 +4569,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
       let got = 0; const done = () => { if (++got >= 2){ privReady = true; if (curView === 'invites') renderInvites(); render(); } };
       db.doc('data/users/' + myId + '/contacts').onSnapshot(s => { if (s.exists){ const v = s.data(); contactsDoc = {list: v.list || [], groups: v.groups || []}; } if (!privReady) done(); else if (curView === 'invites' && !$('sheet').classList.contains('open')) renderInvites(); }, () => done());
       db.doc('data/users/' + myId + '/cred').onSnapshot(s => { credDoc = s.exists ? s.data() : null; if (!credLoaded){ credLoaded = true; afterRoles(); } }, () => { credLoaded = true; afterRoles(); });
+      db.doc('data/users/' + myId + '/sttxt').onSnapshot(s => { stTxtDoc = s.exists ? Object.assign({ev: {}, def: {}}, s.data()) : {ev: {}, def: {}}; }, () => {});
       db.doc('data/users/' + myId + '/gives').onSnapshot(s => { givesDoc = s.exists ? Object.assign({list: []}, s.data()) : {list: []}; }, () => {});
       db.doc('data/users/' + myId + '/pay').onSnapshot(s => { if (s.exists) payDoc = Object.assign({}, payDoc, s.data()); }, () => {});
       db.doc('data/users/' + myId + '/profile').onSnapshot(s => { if (s.exists) profDoc = Object.assign({}, profDoc, s.data()); }, () => {});

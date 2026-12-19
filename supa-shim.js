@@ -12,6 +12,9 @@
     window.claude = { use: () => new Promise(() => {}) };
     return;
   }
+  // نأخذ أصل الرابط فقط، حتى لو انلصق معه /rest/v1/ أو مسافات
+  try { CFG.supabaseUrl = new URL(String(CFG.supabaseUrl).trim()).origin; } catch (e) { }
+  CFG.supabaseAnonKey = String(CFG.supabaseAnonKey).trim();
   const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });

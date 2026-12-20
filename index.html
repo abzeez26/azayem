@@ -893,8 +893,10 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   const plansOn = () => settings.plansOn !== false;
   const allPlans = () => Object.assign({}, DEF_PLANS, settings.plans || {});
   let localPlans = {}; try { localPlans = JSON.parse(localStorage.getItem('rahaba-plans') || '{}') || {}; } catch(e){}
+  const hostPlansOn = () => settings.hostPlans === true;
+  const plansFor = rl => (rl === 'host' && !hostPlansOn()) ? [] : (allPlans()[rl] || []);
   function planOf(uid, rl){
-    const list = allPlans()[rl] || []; if (!list.length) return null;
+    const list = plansFor(rl); if (!list.length) return null;
     const r = rolesMap[uid]; const id = (r && r.plans && r.plans[rl]) || (uid === myId && mode === 'local' ? localPlans[rl] : '') || list[0].id;
     return list.find(p => p.id === id) || list[0];
   }
@@ -2192,7 +2194,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     if (can('feat.wajib')) items.splice(1, 0, ['wajib','gift','مواجيبي', '']);
     items.unshift(['profile','user','صفحتي الشخصية', '']);
     { const ur = myTickets().filter(t => t.unreadUser).length; items.push(['support','chat','الدعم الفني والشكاوى', ur ? '<span class="cnt">'+ur+'</span>' : '']); }
-    if (plansOn() && allPlans()[appRole] && appRole !== 'admin') items.splice(1, 0, ['plans','star','باقتي', '<span class="cnt">'+esc((planOf(myId, appRole) || {}).name || '')+'</span>']);
+    if (plansOn() && plansFor(appRole).length && appRole !== 'admin') items.splice(1, 0, ['plans','star','باقتي', '<span class="cnt">'+esc((planOf(myId, appRole) || {}).name || '')+'</span>']);
     items.push(['legal','info','الشروط وسياسة الخصوصية', '']);
     items.push(['about','info','عن التطبيق', '']);
     $('menu').innerHTML = items.map(([k,ic,t,x]) => '<button data-go="'+k+'">'+ICON[ic]+'<span class="t">'+t+'</span>'+x+'<span class="chev">‹</span></button>').join('');
@@ -2846,11 +2848,23 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   }
   const xFee = () => settings.exportFee || {};
   const xRec = (w, uid) => { const d = exportPay[uid || myId]; return d && d.items && d.items[w.key] || null; };
+  // سعر الخدمة لهذه المناسبة: المناسبات السابقة (التوثيق) بسعر أقل
+  const priceFor = w => Number(w && w.archive ? (xFee().arcPrice || 0) : (xFee().price || 0)) || 0;
+  // دفع صاحب المناسبة يفتح كشوف كل الجهات لمسؤوليها
+  const ownerPaid = w => !!(w && (w.xPaid || ((r => r && r.status === 'approved')(xRec(w, w.owner)))));
   function exportUnlocked(w){
-    if (w && w.archive && w.owner === myId) return true;
     if (!xFee().on || !(Number(xFee().price) > 0)) return true;
     if (appRole === 'admin' || isExempt(myId)) return true;
-    const r = xRec(w); return !!(r && r.status === 'approved');
+    if (!(priceFor(w) > 0)) return true;
+    const r = xRec(w); if (r && r.status === 'approved') return true;
+    return !!(w && w.owner !== myId && ownerPaid(w));
+  }
+  // يعلّم المناسبة «مدفوعة» عشان تنفتح لمسؤولي الكشوف
+  async function markEventPaid(evKey){
+    const i = String(evKey || '').indexOf('|'); if (i < 0) return;
+    const o = evKey.slice(0, i), bid = evKey.slice(i + 1), raw = userDocs[o] && userDocs[o].items && userDocs[o].items[bid];
+    if (!raw || raw.xPaid) return;
+    try { await putBooking(o, bid, Object.assign({}, raw, {xPaid: true})); } catch(e){}
   }
   function needExport(w, fn){ if (exportUnlocked(w)) return fn(); openExportPay(w); }
   async function putExportPay(owner, key, val){
@@ -2915,13 +2929,13 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
 
   const apOn = () => !SUPA && xFee().ap !== false;
   function openExportPay(w){
-    const f = xFee(), pa = settings.platformPay || {}, r = xRec(w);
+    const f = xFee(), price = priceFor(w), pa = settings.platformPay || {}, r = xRec(w);
     if (exportUnlocked(w) && r && r.status === 'approved') return openExportDone(w);
     openSheet('فتح سجل المواجيب', () => {
       let rc = '', pm = apOn() ? 'applepay' : 'transfer';
       const acct = (k, v, ltr) => v ? '<div class="crow"><span class="meta">'+k+'</span><b'+(ltr ? ' dir="ltr"' : '')+'>'+esc(v)+'</b><button type="button" class="mini" data-copy="'+esc(String(v).replace(/\s+/g, ''))+'">نسخ</button></div>' : '';
       let h = '<p class="meta" style="margin-top:0">'+esc(w.title)+'، '+esc(fullDate(w.date))+'</p>'+
-        '<div class="wj-total"><span>رسوم الخدمة لهذه المناسبة<br><small>عرض سجل المواجيب كامل، وتنزيله PDF وإكسل، وإرساله</small></span><b>'+fmtN(f.price)+' ريال</b></div>';
+        '<div class="wj-total"><span>رسوم الخدمة لهذه المناسبة'+(w.archive ? ' (مناسبة سابقة)' : '')+'<br><small>عرض سجل المواجيب كامل، وتنزيله PDF وإكسل، وإرساله'+(asOwner(w) && sidesFor(w).length > 1 ? '، وتنفتح معها كشوف كل الجهات لمسؤوليها' : '')+'</small></span><b>'+fmtN(price)+' ريال</b></div>'+(w.owner !== myId && !isAdmin() ? '<p class="meta">إذا دفع صاحب المناسبة، ينفتح كشفك تلقائياً بدون رسوم.</p>' : '');
       if (r && r.status === 'pending') h += '<div class="note-box"><b>طلبك قيد المراجعة.</b> وصلنا إيصال التحويل، وأول ما يتأكد منه المسؤول ينفتح لك السجل والتنزيل لهذه المناسبة.</div>';
       else {
         if (r && r.status === 'rejected') h += '<div class="note-box" style="color:var(--no)">ما تم قبول الإيصال السابق'+(r.reason ? ': '+esc(r.reason) : '')+'. ادفع من جديد أو ارفع إيصال صحيح.</div>';
@@ -2941,16 +2955,17 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
       const who = () => (requestsMap[myId] || rolesMap[myId] || {}).name || myName || '';
       const invNo = () => 'INV-' + new Date().toISOString().slice(2,10).replace(/-/g,'') + '-' + Math.random().toString(36).slice(2,6).toUpperCase();
       const ab = $('xpApBtn'); if (ab) ab.onclick = async () => {
-        if (!(await askConfirm('تأكيد الدفع بـApple Pay\n'+fmtN(f.price)+' ريال لخدمة سجل مواجيب «'+w.title+'»', 'ادفع'))) return;
+        if (!(await askConfirm('تأكيد الدفع بـApple Pay\n'+fmtN(price)+' ريال لخدمة سجل مواجيب «'+w.title+'»', 'ادفع'))) return;
         ab.disabled = true; ab.textContent = 'جارٍ الدفع…';
         try { const now = new Date().toISOString();
-          await putExportPay(myId, w.key, {status: 'approved', method: 'applepay', amount: f.price, inv: invNo(), at: now, paidAt: now, decidedAt: now, name: who(), title: w.title, date: w.date});
+          await putExportPay(myId, w.key, {status: 'approved', method: 'applepay', amount: price, inv: invNo(), at: now, paidAt: now, decidedAt: now, name: who(), title: w.title, date: w.date});
+          if (w.owner === myId) await markEventPaid(w.key);
           toast('تم الدفع، وانفتح لك السجل'); openExportDone(w); } catch(err){ $('xpErr').textContent = errMsg(err); ab.disabled = false; ab.textContent = 'ادفع بـ  Pay'; }
       };
       const sb = $('xpSend'); if (sb) sb.onclick = async () => {
         if (!rc){ $('xpErr').textContent = 'ارفع صورة إيصال التحويل.'; return; }
         sb.disabled = true;
-        try { await putExportPay(myId, w.key, {status: 'pending', method: 'transfer', amount: f.price, ref: $('xpRef').value.trim(), rcpt: rc, inv: invNo(), at: new Date().toISOString(), name: who(), title: w.title, date: w.date});
+        try { await putExportPay(myId, w.key, {status: 'pending', method: 'transfer', amount: price, ref: $('xpRef').value.trim(), rcpt: rc, inv: invNo(), at: new Date().toISOString(), name: who(), title: w.title, date: w.date});
           toast('تم إرسال الإيصال، وينفتح السجل بعد التأكيد'); openExportPay(w); } catch(err){ $('xpErr').textContent = errMsg(err); sb.disabled = false; }
       };
     });
@@ -3009,7 +3024,8 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
       $('sheetBody').innerHTML =
         '<div class="toggle-row"><span><b>تفعيل رسوم الخدمة</b><br><small class="meta">إذا أوقفتها، التنزيل والإرسال متاح للجميع مجاناً</small></span><input type="checkbox" id="xfOn"'+(f.on ? ' checked' : '')+'></div>'+
         '<div class="toggle-row"><span><b>الدفع بـApple Pay</b><br><small class="meta">يفتح السجل فوراً بدون انتظار تأكيد (تجريبي في هذا النموذج)</small></span><input type="checkbox" id="xfAp"'+(f.ap !== false ? ' checked' : '')+'></div>'+
-        '<label class="l" for="xfPrice">رسوم الخدمة لكل مناسبة (ريال)</label><input class="f" id="xfPrice" type="number" inputmode="numeric" value="'+esc(f.price || '')+'" placeholder="مثال: 25">'+
+        '<div class="two"><div><label class="l" for="xfPrice">رسوم كشف المناسبة (ريال)</label><input class="f" id="xfPrice" type="number" inputmode="numeric" value="'+esc(f.price || '')+'" placeholder="مثال: 49"></div><div><label class="l" for="xfArc">رسوم المناسبة السابقة</label><input class="f" id="xfArc" type="number" inputmode="numeric" value="'+esc(f.arcPrice || '')+'" placeholder="مثال: 19"></div></div>'+
+        '<p class="meta" style="margin:4px 0 0">الرسوم لكل مناسبة، يدفعها صاحبها مرة وحدة وتنفتح كشوف كل الجهات (العريس وأهل العريس وأهل العروس) لمسؤوليها. المناسبة السابقة اللي يوثّقها صاحبها برسوم أقل، واتركها فاضية لتكون مجانية.</p>'+
         '<h3 class="sec-t">حساب التطبيق لاستلام الرسوم</h3><p class="meta" style="margin:0">يظهر للمستخدم عند الدفع.</p>'+
         '<label class="l" for="xfHolder">اسم صاحب الحساب</label><input class="f" id="xfHolder" value="'+esc(pa.holder || '')+'">'+
         '<div class="two"><div><label class="l" for="xfBank">البنك</label><input class="f" id="xfBank" value="'+esc(pa.bank || '')+'"></div><div><label class="l" for="xfIban">الآيبان</label><input class="f" id="xfIban" dir="ltr" style="text-align:right" value="'+esc(pa.iban || '')+'"></div></div>'+
@@ -3021,14 +3037,15 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
           '<div class="row-btns"><button class="btn primary" data-xok="'+esc(x.uid)+'#'+esc(x.key)+'">تأكيد الدفع وتفعيل الخدمة</button><button class="btn danger" data-xno="'+esc(x.uid)+'#'+esc(x.key)+'">رفض</button></div></div>').join('') : '<p class="meta">ما فيه إيصالات جديدة.</p>')+
         '<h3 class="sec-t">الطلبات السابقة</h3>'+(list.filter(x => x.status !== 'pending').slice(0, 30).map(x => '<div class="wj"><span class="who"><b>'+esc(x.name || 'مستخدم')+'</b><span class="meta">'+esc(x.title || '')+'، '+fmtN(x.amount || 0)+' ريال، '+(x.method === 'applepay' ? 'Apple Pay' : 'تحويل')+'</span></span>'+(x.status === 'approved' ? '<span class="st ok">مفعّلة</span>' : '<span class="st no">مرفوضة</span>')+'</div>').join('') || '<p class="meta">لا يوجد.</p>');
       $('xfSave').onclick = () => {
-        const iban = normIban($('xfIban').value), price = Number($('xfPrice').value) || 0;
+        const iban = normIban($('xfIban').value), price = Number($('xfPrice').value) || 0, arcPrice = Number($('xfArc').value) || 0;
         if (iban && !ibanOk(iban)){ $('xfErr').textContent = 'الآيبان السعودي يبدأ بـ SA ويتكوّن من 24 خانة.'; return; }
         if ($('xfOn').checked && (!price || (!iban && !$('xfAp').checked))){ $('xfErr').textContent = 'حدد الرسوم والآيبان (أو فعّل Apple Pay) قبل التفعيل.'; return; }
-        saveSettings({exportFee: {on: $('xfOn').checked, price, ap: $('xfAp').checked}, platformPay: {holder: $('xfHolder').value.trim(), bank: $('xfBank').value.trim(), iban: fmtIban(iban), vat: $('xfVat').value.trim()}});
+        if (arcPrice > price){ $('xfErr').textContent = 'رسوم المناسبة السابقة لازم تكون أقل من رسوم المناسبة.'; return; }
+        saveSettings({exportFee: {on: $('xfOn').checked, price, arcPrice, ap: $('xfAp').checked}, platformPay: {holder: $('xfHolder').value.trim(), bank: $('xfBank').value.trim(), iban: fmtIban(iban), vat: $('xfVat').value.trim()}});
       };
       const act = async (b, ok) => { const [u, k] = (b.dataset.xok || b.dataset.xno).split('#'); const cur = (exportPay[u] && exportPay[u].items && exportPay[u].items[k]) || {};
         let reason = ''; if (!ok){ reason = await askText('سبب الرفض (اختياري):'); if (reason === null) return; }
-        try { await putExportPay(u, k, Object.assign({}, cur, {status: ok ? 'approved' : 'rejected', reason, decidedAt: new Date().toISOString()})); toast(ok ? 'تم تفعيل الخدمة' : 'تم الرفض'); openExportAdmin(); } catch(err){ toast(errMsg(err)); } };
+        try { await putExportPay(u, k, Object.assign({}, cur, {status: ok ? 'approved' : 'rejected', reason, decidedAt: new Date().toISOString()})); if (ok && k.split('|')[0] === u) await markEventPaid(k); toast(ok ? 'تم تفعيل الخدمة' : 'تم الرفض'); openExportAdmin(); } catch(err){ toast(errMsg(err)); } };
       $('sheetBody').querySelectorAll('[data-xok]').forEach(b => b.onclick = () => act(b, true));
       $('sheetBody').querySelectorAll('[data-xno]').forEach(b => b.onclick = () => act(b, false));
     });
@@ -3156,9 +3173,9 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-tk]'); if (b){ const [u, id] = b.dataset.tk.split('#'); openTicket(u, id); } });
   function openPlans(){
-    const rl = appRole === 'admin' ? 'host' : appRole;
+    const rl = appRole === 'admin' ? (hostPlansOn() ? 'host' : 'hall') : appRole;
     openSheet('الباقات والاشتراك', () => {
-      const list = allPlans()[rl] || [];
+      const list = plansFor(rl);
       const cur = planOf(myId, rl), q = requestsMap[myId] || {}, pr = q.planReq && !q.planReq.done && q.planReq.role === rl ? q.planReq : null;
       let h = '<p class="meta" style="margin-top:0">باقات '+esc(APP_ROLES[rl] ? APP_ROLES[rl].t : '')+'. اختر اللي يناسبك، وتقدر تغيّرها متى ما تبي.</p>';
       if (!plansOn()) h += '<div class="note-box">نظام الباقات موقوف حالياً، وكل المزايا متاحة لك.</div>';
@@ -3182,7 +3199,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     const P0 = allPlans();
     let h = '<div class="toggle-row"><span><b>تفعيل نظام الباقات</b><br><small class="meta">إذا أوقفته، كل المزايا متاحة للجميع بدون حدود</small></span><input type="checkbox" id="plOn"'+(plansOn()?' checked':'')+'></div>';
     for (const rl of ['host','hall','provider','visitor']){
-      h += '<h3 class="sec-t">'+APP_ROLES[rl].t+'</h3>' + P0[rl].map((p, i) => '<div class="f-card" data-pl="'+rl+'#'+i+'">'+
+      h += '<h3 class="sec-t">'+APP_ROLES[rl].t+'</h3>' + (rl === 'host' ? '<div class="toggle-row"><span><b>باقات العملاء</b><br><small class="meta">موقفة: العميل يسجّل مناسبات بلا حد، ويدفع فقط رسوم فتح كشف المواجيب لكل مناسبة</small></span><input type="checkbox" id="hpOn"'+(hostPlansOn()?' checked':'')+'></div>' : '') + P0[rl].map((p, i) => '<div class="f-card" data-pl="'+rl+'#'+i+'">'+
         '<div class="two"><div><label class="l">اسم الباقة</label><input class="f" data-k="name" value="'+esc(p.name)+'"></div><div><label class="l">السعر (ريال)</label><input class="f" data-k="price" type="number" inputmode="numeric" value="'+esc(p.price)+'"></div></div>'+
         '<label class="l">المدة <span class="opt">(مثال: شهرياً، للمناسبة)</span></label><input class="f" data-k="period" value="'+esc(p.period || '')+'">'+
         '<label class="l">المزايا، كل ميزة في سطر</label><textarea class="f" data-k="feats" rows="3">'+esc((p.feats || []).join('\n'))+'</textarea>'+
@@ -3200,6 +3217,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         p.lim = Object.assign({}, p.lim); c.querySelectorAll('[data-lim]').forEach(x => { if (x.value !== '') p.lim[x.dataset.lim] = Number(x.value); }); });
       return P0; };
     $('plOn').onchange = () => saveSettings({plansOn: $('plOn').checked});
+    if ($('hpOn')) $('hpOn').onchange = () => saveSettings({hostPlans: $('hpOn').checked});
     body.querySelectorAll('[data-pladd]').forEach(b => b.onclick = () => { const P0 = collect(); const rl = b.dataset.pladd; P0[rl].push({id: 'p' + Date.now().toString(36), name: 'باقة جديدة', price: 0, period: 'شهرياً', feats: [], lim: Object.assign({}, P0[rl][0].lim)}); saveSettings({plans: P0}); });
     body.querySelectorAll('[data-pldel]').forEach(b => b.onclick = async () => { if (!await askConfirm('حذف الباقة؟')) return; const P0 = collect(); const [rl, i] = b.dataset.pldel.split('#'); P0[rl].splice(+i, 1); saveSettings({plans: P0}); });
     $('plSave').onclick = () => { saveSettings({plans: collect()}); toast('تم حفظ الباقات'); };
@@ -3275,7 +3293,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
               '<input class="f" id="exQ" placeholder="ابحث بالاسم" style="margin-bottom:6px">'+
               (ids.length ? '<div id="exList">'+ids.map(u => '<label class="toggle-row" data-exn="'+esc(all[u] || '')+'"><span><b>'+esc(all[u] || 'مستخدم')+'</b><br><small class="meta">'+esc(rolesOf(rolesMap[u] || requestsMap[u] || {role:'host'}).map(k => (APP_ROLES[k]||{}).t).filter(Boolean).join('، ') || APP_ROLES.host.t)+'</small></span><input type="checkbox" data-exempt="'+esc(u)+'"'+(isExempt(u)?' checked':'')+'></label>').join('')+'</div>' : '<p class="meta">ما فيه مستخدمين مسجّلين بعد.</p>'); })()+
           '<h3 class="sec-t">باقات المستخدمين</h3>'+(us.length ? us.map(([u,r]) => '<div class="urow"><div class="who"><b>'+esc(r.name || 'مستخدم')+'</b><span dir="ltr">'+esc(r.phone || '')+'</span></div>'+
-            rolesOf(r).filter(k => (allPlans()[k] || []).length).map(k => '<select data-uplan="'+esc(u)+'|'+k+'" aria-label="باقة '+APP_ROLES[k].t+'">'+allPlans()[k].map(p => '<option value="'+esc(p.id)+'"'+((planOf(u, k) || {}).id === p.id ? ' selected' : '')+'>'+esc(APP_ROLES[k].t+': '+p.name)+'</option>').join('')+'</select>').join('')+'</div>').join('') : '<p class="meta">ما فيه مستخدمين معتمدين بعد.</p>');
+            rolesOf(r).filter(k => plansFor(k).length).map(k => '<select data-uplan="'+esc(u)+'|'+k+'" aria-label="باقة '+APP_ROLES[k].t+'">'+allPlans()[k].map(p => '<option value="'+esc(p.id)+'"'+((planOf(u, k) || {}).id === p.id ? ' selected' : '')+'>'+esc(APP_ROLES[k].t+': '+p.name)+'</option>').join('')+'</select>').join('')+'</div>').join('') : '<p class="meta">ما فيه مستخدمين معتمدين بعد.</p>');
       } else if (uTab === 'plans'){
         body.innerHTML = plansAdminHtml(); bindPlansAdmin(body);
       } else if (uTab === 'perms'){
@@ -3532,7 +3550,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
       if (isSideMgr(w)) h += '<div class="note-box" style="margin-top:10px">أنت مسؤول '+ledgerSides(w).map(k => 'كشف '+SIDES[k]).join(' و')+' في هذه المناسبة، وتشوف مواجيبه فقط.</div>';
       const cash = list.filter(v => v.kind === 'cash').reduce((a,v) => a + (Number(v.amount)||0), 0);
       if (exportUnlocked(w)) h += '<div class="row-btns"><button class="btn gold" data-wj="ledger">سجل المواجيب ('+list.length+')'+(cash ? '، الإجمالي '+fmtN(cash)+' ريال' : '')+'</button></div>';
-      else { const xr = xRec(w); h += '<div class="lockbox"><b>🔒 سجل المواجيب الكامل'+(list.length ? ' ('+list.length+' اسم)' : '')+'</b><p class="meta" style="margin:4px 0 8px">عرض السجل كامل وتنزيله PDF وإكسل وإرساله يتفعّل بعد دفع رسوم الخدمة '+fmtN(xFee().price)+' ريال لهذه المناسبة.</p>'+(xr && xr.status === 'pending' ? '<p class="meta" style="margin:0"><b>إيصالك قيد المراجعة</b>، ويتفعّل السجل أول ما يتأكد منه المسؤول.</p>' : '')+'<button class="btn primary block" data-expay="'+esc(w.key)+'">'+(xr && xr.status === 'pending' ? 'متابعة الطلب' : 'ادفع وافتح السجل')+'</button></div>'; }
+      else { const xr = xRec(w); h += '<div class="lockbox"><b>🔒 سجل المواجيب الكامل'+(list.length ? ' ('+list.length+' اسم)' : '')+'</b><p class="meta" style="margin:4px 0 8px">عرض السجل كامل وتنزيله PDF وإكسل وإرساله يتفعّل بعد دفع رسوم الخدمة '+fmtN(priceFor(w))+' ريال لهذه المناسبة'+(w.owner !== myId ? '، أو ينفتح تلقائياً إذا دفعها صاحب المناسبة' : '')+'.</p>'+(xr && xr.status === 'pending' ? '<p class="meta" style="margin:0"><b>إيصالك قيد المراجعة</b>، ويتفعّل السجل أول ما يتأكد منه المسؤول.</p>' : '')+'<button class="btn primary block" data-expay="'+esc(w.key)+'">'+(xr && xr.status === 'pending' ? 'متابعة الطلب' : 'ادفع وافتح السجل')+'</button></div>'; }
     }
     return h + '</div>';
   }
@@ -4060,7 +4078,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         '<div class="row-btns">'+(can('wajib.pdf') ? '<button class="btn primary" id="stPdf" style="flex:2" disabled>حفظ PDF للطباعة</button><button class="btn gold" id="stShare" disabled>إرسال PDF</button>' : '')+(can('wajib.xlsx') ? '<button class="btn" id="stXlsx"'+(list.length?'':' disabled')+'>تنزيل إكسل</button>' : '')+'</div>'+
         '<p class="meta">اطبع البيان وارفقه مع المبلغ عند تقديمه. وعلى الجوال تقدر تضغط مطولاً على الصورة لحفظها.</p>'+
         (!ledger && list.some(v => v.local) ? '<div class="note-box">حسابك للاطلاع فقط، فواجبك محفوظ على جهازك ولا يصل لصاحب المناسبة تلقائياً. أبلغه بزر الواتساب تحت ليضيفه في سجله.</div>' : '')+
-        (!exportUnlocked(w) ? '<div class="note-box">تنزيل البيان وإرساله خدمة برسوم '+fmtN(xFee().price)+' ريال لهذه المناسبة. <button class="lnk" data-expay="'+esc(w.key)+'">ادفع وفعّل الخدمة</button></div>' : '')+
+        (!exportUnlocked(w) ? '<div class="note-box">تنزيل البيان وإرساله خدمة برسوم '+fmtN(priceFor(w))+' ريال لهذه المناسبة. <button class="lnk" data-expay="'+esc(w.key)+'">ادفع وفعّل الخدمة</button></div>' : '')+
         (!ledger && w.wjWa && exportUnlocked(w) ? '<a class="btn block" style="text-decoration:none;margin-top:10px;background:#1F8B4C;border-color:#1F8B4C;color:#fff" target="_blank" rel="noopener" href="'+esc(waLink(w.wjWa, wajibNotice(w, list)))+'">إبلاغ صاحب المناسبة واتساب</a><p class="meta">الرقم: <span dir="ltr">'+esc(w.wjWa)+'</span></p>' : '')+
         '<div class="row-btns">'+(!ledger && isActive(w) ? '<button class="btn" id="stAdd">إضافة اسم</button>' : '')+'<button class="btn" id="closeS">إغلاق</button></div>';
       $('closeS').onclick = closeSheet;

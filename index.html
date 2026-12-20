@@ -776,7 +776,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     return h + '<option'+(cur==='أخرى'?' selected':'')+'>أخرى</option>';
   }
   const defCity = () => settings.defaultCity || 'مكة المكرمة';
-  const HALL_KINDS = ['قاعة أفراح','قصر أفراح','استراحة','خيمة أو مخيم','مجلس أو ديوانية','قاعة فندق','مزرعة'];
+  const HALL_KINDS = ['قاعة أفراح','قصر أفراح','قاعة مناسبات','استراحة','شاليه','مزرعة','منتجع','خيمة أو مخيم','مجلس أو ديوانية','قاعة فندق','مقر آخر'];
   const HALL_SIZES = ['صغيرة (حتى 150 ضيف)','متوسطة (150 إلى 400)','كبيرة (أكثر من 400)'];
   const SECTIONS = ['رجال ونساء','رجال فقط','نساء فقط'];
   const SERVICES = ['الضيافة (قهوة وشاي وتمر)','القهوجيين والمباشرين','تجهيز الاستقبال','البوفيه والعشاء','الذبائح والطبخ','الكوشة والتنسيق','الإضاءة والصوتيات','التصوير','الزفة والفرق الشعبية','البخور والعطور','الحلويات والضيافة الخاصة','قسم نساء مستقل','غرفة للعروس','مواقف سيارات','تنظيم وحراسة','النظافة','كراسي وطاولات إضافية','خيام إضافية','تكييف ومراوح'];
@@ -788,7 +788,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   const APP_ROLES = {
     admin:{t:'المسؤول', d:'إدارة التطبيق كاملة: المستخدمين والحجوزات والقاعات والإعدادات', i:'shield'},
     host:{t:'عميل', d:'احجز مناسبتك، استعرض المناسبات، وادفع مواجيبك', i:'calplus'},
-    hall:{t:'مالك قاعة', d:'سجّل قاعتك وأدر طلبات الحجز ومناسباتها', i:'home'},
+    hall:{t:'مالك قاعة أو مقر', d:'سجّل قاعتك أو استراحتك أو شاليهك، وأدر طلبات الحجز ومناسباتها', i:'home'},
     provider:{t:'مقدّم خدمة', d:'تأجير معدات الأفراح، مصوّر، قهوجية، فرقة، شيلات، طباخ وغيرها', i:'tools'},
     visitor:{t:'زائر', d:'استعراض فقط', i:'cal'}
   };
@@ -1032,9 +1032,9 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   // ---------- navigation ----------
   const TABS = {
     host:[['home','الرئيسية','home'],['events','المناسبات','cal'],['mine','حجوزاتي','list'],['invites','الدعوات','send'],['more','المزيد','dots']],
-    hall:[['home','الرئيسية','home'],['halls','قاعاتي','building'],['mine','طلبات الحجز','list'],['events','المناسبات','cal'],['more','المزيد','dots']],
+    hall:[['home','الرئيسية','home'],['halls','مقراتي','building'],['mine','طلبات الحجز','list'],['events','المناسبات','cal'],['more','المزيد','dots']],
     admin:[['home','الرئيسية','home'],['admin','لوحة التحكم','gear'],['mine','الحجوزات','list'],['events','المناسبات','cal'],['more','المزيد','dots']],
-    coord:[['home','الرئيسية','home'],['mine','الطلبات','list'],['events','المناسبات','cal'],['halls','القاعات','building'],['more','المزيد','dots']],
+    coord:[['home','الرئيسية','home'],['mine','الطلبات','list'],['events','المناسبات','cal'],['halls','المقرات','building'],['more','المزيد','dots']],
     provider:[['home','الرئيسية','home'],['svc','خدماتي','tools'],['mine','الطلبات','list'],['events','المناسبات','cal'],['more','المزيد','dots']],
     visitor:[['home','الرئيسية','home'],['events','المناسبات','cal'],['svc','الخدمات','tools'],['more','المزيد','dots']]
   };
@@ -1109,9 +1109,9 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   function renderHome(){
     const T = {
       host: [tile('book','calplus','احجز مناسبة','اختر المنطقة والقاعة والتاريخ'), tile('mine','list','حجوزاتي','تابع حالة مناسباتك'), tile('events','cal','المناسبات','استعرض المناسبات القادمة'), tile('wajib','gift','مواجيبي','سجّل واجبك وادفعه'), tile('fav','star','المفضلة','مناسبات تتابعها'), tile('svc','tools','مقدّمو الخدمات','مصورين وقهوجية ومعدات'), tile('invites','send','الدعوات','أرسل دعواتك بالواتساب')],
-      hall: [tile('halls','building','قاعاتي','سجّل قاعتك وخدماتها'), tile('mine','list','طلبات الحجز','راجع الطلبات وأرسل العروض'), tile('book','calplus','إضافة مناسبة','سجّل مناسبة في قاعتك'), tile('events','cal','المناسبات','مواعيد المناسبات القادمة'), tile('svc','tools','مقدّمو الخدمات','اربط شركاءك بقاعتك'), tile('fav','star','المفضلة','مناسبات تتابعها')],
-      admin: [tile('admin','gear','لوحة التحكم','الإدارة والإعدادات'), tile('mine','list','الحجوزات','مراجعة الحجوزات'), tile('events','cal','المناسبات','كل المناسبات'), tile('halls','building','القاعات','القاعات المسجّلة'), tile('svc','tools','مقدّمو الخدمات','دليل الخدمات'), tile('book','calplus','إضافة مناسبة','سجّل مناسبة')],
-      coord: [tile('mine','list','الطلبات','مراجعة الحجوزات'), tile('events','cal','المناسبات','كل المناسبات'), tile('halls','building','القاعات','القاعات المسجّلة'), tile('svc','tools','مقدّمو الخدمات','دليل الخدمات')],
+      hall: [tile('halls','building','مقراتي','قاعات، استراحات، شاليهات'), tile('mine','list','طلبات الحجز','راجع الطلبات وأرسل العروض'), tile('book','calplus','إضافة مناسبة','سجّل مناسبة في قاعتك'), tile('events','cal','المناسبات','مواعيد المناسبات القادمة'), tile('svc','tools','مقدّمو الخدمات','اربط شركاءك بقاعتك'), tile('fav','star','المفضلة','مناسبات تتابعها')],
+      admin: [tile('admin','gear','لوحة التحكم','الإدارة والإعدادات'), tile('mine','list','الحجوزات','مراجعة الحجوزات'), tile('events','cal','المناسبات','كل المناسبات'), tile('halls','building','المقرات','القاعات المسجّلة'), tile('svc','tools','مقدّمو الخدمات','دليل الخدمات'), tile('book','calplus','إضافة مناسبة','سجّل مناسبة')],
+      coord: [tile('mine','list','الطلبات','مراجعة الحجوزات'), tile('events','cal','المناسبات','كل المناسبات'), tile('halls','building','المقرات','القاعات المسجّلة'), tile('svc','tools','مقدّمو الخدمات','دليل الخدمات')],
       provider: [tile('svc','tools','خدماتي','سجّل خدمتك وأسعارك'), tile('mine','list','الطلبات','طلبات أصحاب المناسبات'), tile('events','cal','المناسبات','المناسبات القادمة'), tile('fav','star','المفضلة','مناسبات تتابعها')],
       visitor: [tile('events','cal','المناسبات','استعرض المناسبات القادمة'), tile('fav','star','المفضلة','مناسبات تتابعها'), tile('wajib','gift','مواجيبي','سجّل واجبك واطبعه'), tile('svc','tools','مقدّمو الخدمات','دليل الخدمات'), tile('export','download','تصدير المناسبات','صورة جاهزة للجوال'), tile('more','user','حسابي','البيانات والإعدادات')]
     };
@@ -1273,7 +1273,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
       const own = events.filter(w => ownedHere(w)).sort(sortAsc);
       if (own.length) html += '<div class="month-h">مناسبات أضفتها</div>' + listHtml(own, '');
       const mh = myHalls();
-      if (!mh.length){ html = '<div class="empty">سجّل قاعتك أولاً عشان تظهر لأصحاب المناسبات وتستقبل طلباتهم.<br><button class="btn primary" id="regHall">تسجيل قاعة</button></div>'; }
+      if (!mh.length){ html = '<div class="empty">سجّل مقرّك أولاً (قاعة، استراحة، شاليه، مزرعة...) عشان يظهر لأصحاب المناسبات وتستقبل طلباتهم.<br><button class="btn primary" id="regHall">تسجيل مقر</button></div>'; }
       else {
         const list = events.filter(isMyHallBooking);
         const g = s => list.filter(w => s.includes(statusOf(w))).sort(sortAsc);
@@ -1539,14 +1539,19 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   $('bRegion').onchange = e => { bReg = e.target.value; bCty = ''; bCtr = ''; selHall = ''; renderLoc(); renderHallPick(); };
   $('bCity').onchange = e => { bCty = e.target.value; bCtr = ''; selHall = ''; renderLoc(); renderHallPick(); };
   $('bCenter').onchange = e => { bCtr = e.target.value; selHall = ''; renderHallPick(); };
+  let bKindF = 'all';
   function renderHallPick(){
     const city = bCty, d = $('bDate').value;
-    if (!city){ $('hallPick').innerHTML = '<p class="meta">اختر المنطقة ثم المحافظة عشان تظهر لك القاعات.</p>'; $('otherVenue').hidden = true; $('bSecW').hidden = true; renderSvcPick(); return; }
-    const list = halls.filter(h => h.active !== false && h.city === city && (!bCtr || h.center === bCtr) && (appRole !== 'hall' || h.owner === myId)).sort((a,b) => (isFeatured(b) - isFeatured(a)) || (a.name||'').localeCompare(b.name||'','ar'));
+    if (!city){ $('hallPick').innerHTML = '<p class="meta">اختر المنطقة ثم المحافظة عشان تظهر لك القاعات والاستراحات والشاليهات.</p>'; $('otherVenue').hidden = true; $('bSecW').hidden = true; renderSvcPick(); return; }
+    const all = halls.filter(h => h.active !== false && h.city === city && (!bCtr || h.center === bCtr) && (appRole !== 'hall' || h.owner === myId));
+    if (bKindF !== 'all' && !all.some(h => h.kind === bKindF)) bKindF = 'all';
+    const list = all.filter(h => bKindF === 'all' || h.kind === bKindF || h.key === selHall).sort((a,b) => (isFeatured(b) - isFeatured(a)) || (a.name||'').localeCompare(b.name||'','ar'));
     const busy = k => d && events.some(w => w.hallKey === k && w.date === d && isActive(w) && !(editing && w.key === editing.key));
-    $('hallPick').innerHTML = (list.length ? list.map(h => '<button type="button" class="hall-opt'+(selHall===h.key?' on':'')+'" data-hk="'+esc(h.key)+'"><span><b>'+esc(h.name)+(isFeatured(h) ? '<span class="badge-f">مميّزة</span>' : '')+'</b><small>'+esc([h.kind, h.capacity ? 'الطاقة الاستيعابية '+h.capacity : '', h.sections, h.center || h.district].filter(Boolean).join('، '))+'</small>'+(hallPrice(h, selSec) ? '<small><b>السعر: '+esc(priceTxt(h, selSec))+'</b></small>' : '')+'</span>'+(busy(h.key) ? '<span class="st no">محجوزة في هذا اليوم</span>' : (d ? '<span class="st ok">متاحة</span>' : ''))+'</button>').join('') : '<p class="meta">ما فيه قاعات مسجّلة في '+esc(city)+' حالياً.</p>')+
-      (appRole === 'hall' ? '' : '<button type="button" class="hall-opt'+(selHall==='other'?' on':'')+'" data-hk="other"><span><b>مكان آخر</b><small>منزل، أو قاعة غير مسجّلة في التطبيق</small></span></button>');
+    const kf = kindOpts(all, bKindF);
+    $('hallPick').innerHTML = (kf ? '<div class="filters" style="margin-bottom:6px">'+kf.replace('KSEL','bKind')+'</div>' : '') + (list.length ? list.map(h => '<button type="button" class="hall-opt'+(selHall===h.key?' on':'')+'" data-hk="'+esc(h.key)+'"><span><b>'+esc(h.name)+(isFeatured(h) ? '<span class="badge-f">مميّزة</span>' : '')+'</b><small>'+esc([h.kind, h.capacity ? 'الطاقة الاستيعابية '+h.capacity : '', h.sections, h.center || h.district].filter(Boolean).join('، '))+'</small>'+(hallPrice(h, selSec) ? '<small><b>السعر: '+esc(priceTxt(h, selSec))+'</b></small>' : '')+'</span>'+(busy(h.key) ? '<span class="st no">محجوزة في هذا اليوم</span>' : (d ? '<span class="st ok">متاحة</span>' : ''))+'</button>').join('') : '<p class="meta">ما فيه قاعات مسجّلة في '+esc(city)+' حالياً.</p>')+
+      (appRole === 'hall' ? '' : '<button type="button" class="hall-opt'+(selHall==='other'?' on':'')+'" data-hk="other"><span><b>مكان آخر</b><small>منزل، أو مقر غير مسجّل في التطبيق</small></span></button>');
     { const hs = hallByKey(selHall); if (hs) $('hallPick').insertAdjacentHTML('beforeend', '<div class="note-box" style="margin-top:6px"><button type="button" class="lnk" data-hcal="'+esc(hs.key)+'">📅 تقويم '+esc(hs.name)+' والأيام المحجوزة</button>'+(reviewsOf(hs.key).length ? '<br>'+rateTxt(hs.key) : '')+(cancelTxt(hs) ? '<br><small class="meta">سياسة الإلغاء: '+esc(cancelTxt(hs))+'</small>' : '')+'</div>'); }
+    { const bk = $('bKind'); if (bk) bk.onchange = e => { bKindF = e.target.value; renderHallPick(); }; }
     $('otherVenue').hidden = selHall !== 'other';
     $('bSecW').hidden = !selHall || selHall === 'other';
     $('bSec').querySelectorAll('[data-sec]').forEach(b => b.classList.toggle('on', b.dataset.sec === selSec));
@@ -1677,33 +1682,35 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
       '<div class="row-btns"><a class="btn" style="text-align:center;text-decoration:none" href="'+esc(isUrl(h.mapUrl) ? h.mapUrl : (h.lat ? 'https://www.google.com/maps?q='+h.lat+','+h.lng : mapsSearch(h.name, h.city)))+'" target="_blank" rel="noopener">الخريطة</a>'+
       '<button class="btn" data-hcal="'+esc(h.key)+'">التقويم</button>'+(canEditHall(h) ? '<button class="btn" data-eh="'+esc(h.key)+'">تعديل</button>' : '')+'</div>'+partnersHtml(h)+'</div>';
   }
-  let hallCity = 'all';
+  let hallCity = 'all', hallKindF = 'all';
+  const kindOpts = (list, cur) => { const ks = HALL_KINDS.filter(k => list.some(h => h.kind === k)); return ks.length > 1 ? '<select id="KSEL"><option value="all">كل الأنواع</option>'+ks.map(k => '<option'+(k===cur?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>' : ''; };
   function renderHalls(){
-    $('hallsTitle').textContent = appRole === 'hall' ? 'قاعاتي' : 'القاعات';
+    $('hallsTitle').textContent = appRole === 'hall' ? 'مقراتي' : 'القاعات والمقرات';
     let html = '';
     if (appRole === 'hall'){
       const mh = myHalls();
-      html = (can('hall.edit') ? '<button class="btn primary block" id="addHall" style="margin-bottom:12px">+ إضافة قاعة جديدة</button>' : '') + (mh.length ? mh.map(hallCard).join('') : '<div class="empty">ما سجّلت قاعة بعد. سجّل قاعتك وموقعها وخدماتها عشان تظهر لأصحاب المناسبات وقت الحجز.</div>');
+      html = (can('hall.edit') ? '<button class="btn primary block" id="addHall" style="margin-bottom:12px">+ إضافة مقر جديد</button>' : '') + (mh.length ? mh.map(hallCard).join('') : '<div class="empty">ما سجّلت مقر بعد. سجّل قاعتك أو استراحتك أو شاليهك، وموقعه وخدماته، عشان تظهر لأصحاب المناسبات وقت الحجز.</div>');
     } else {
-      const list = halls.filter(h => hallCity === 'all' || h.city === hallCity).sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar'));
-      html = (isAdmin() || can('hall.editAny') ? '<button class="btn primary block" id="addHall" style="margin-bottom:12px">+ إضافة قاعة</button>' : '') + '<div class="filters"><select id="hallCity"><option value="all"'+(hallCity==='all'?' selected':'')+'>كل المدن ('+halls.length+')</option>'+cityOpts(hallCity)+'</select></div>'+
-        (list.length ? list.map(hallCard).join('') : '<div class="empty">ما فيه قاعات مسجّلة هنا.</div>');
+      const list = halls.filter(h => (hallCity === 'all' || h.city === hallCity) && (hallKindF === 'all' || h.kind === hallKindF)).sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar'));
+      html = (isAdmin() || can('hall.editAny') ? '<button class="btn primary block" id="addHall" style="margin-bottom:12px">+ إضافة مقر</button>' : '') + '<div class="filters"><select id="hallCity"><option value="all"'+(hallCity==='all'?' selected':'')+'>كل المدن ('+halls.length+')</option>'+cityOpts(hallCity)+'</select>'+kindOpts(halls, hallKindF).replace('KSEL','hallKind')+'</div>'+
+        (list.length ? list.map(hallCard).join('') : '<div class="empty">ما فيه مقرات مسجّلة هنا.</div>');
     }
     $('hallsBody').innerHTML = html;
     const a = $('addHall'); if (a) a.onclick = () => (appRole === 'hall' && myHalls().length >= lim('halls')) ? upsell('باقتك تسمح بـ' + lim('halls') + ' قاعة، رقّها لإضافة قاعات أكثر') : openHallForm(null);
     const hc = $('hallCity'); if (hc) hc.onchange = e => { hallCity = e.target.value; renderHalls(); };
+    const hkf = $('hallKind'); if (hkf) hkf.onchange = e => { hallKindF = e.target.value; renderHalls(); };
     $('hallsBody').querySelectorAll('[data-eh]').forEach(b => b.onclick = () => openHallForm(hallByKey(b.dataset.eh)));
   }
   let editingHall = null;
   function openHallForm(h){
     editingHall = h || null;
-    $('hfTitle').textContent = h ? 'تعديل القاعة' : 'تسجيل قاعة';
+    $('hfTitle').textContent = h ? 'تعديل المقر' : 'تسجيل مقر';
     const sv = {}; (h ? h.services : []).forEach(s => sv[s.n] = s.price || '');
     const sel = (id, opts, cur) => '<select class="f" id="'+id+'">'+opts.map(o => '<option'+(o===cur?' selected':'')+'>'+o+'</option>').join('')+'</select>';
     $('hfBody').innerHTML =
-      '<label class="l" for="hName">اسم القاعة أو الاستراحة</label><input class="f" id="hName" value="'+esc(h?.name||'')+'">'+
-      '<div class="two"><div><label class="l" for="hKind">النوع</label>'+sel('hKind', HALL_KINDS, h?.kind)+'</div><div><label class="l" for="hSize">الحجم</label>'+sel('hSize', HALL_SIZES, h?.size)+'</div></div>'+
-      '<div class="two"><div><label class="l" for="hCap">الطاقة الاستيعابية للقاعة</label><input class="f" id="hCap" type="number" inputmode="numeric" value="'+esc(h?.capacity||'')+'"></div><div><label class="l" for="hSec">الأقسام</label>'+sel('hSec', SECTIONS, h?.sections)+'</div></div>'+
+      '<label class="l" for="hName">اسم المقر</label><input class="f" id="hName" value="'+esc(h?.name||'')+'">'+
+      '<div class="two"><div><label class="l" for="hKind">النوع</label>'+sel('hKind', HALL_KINDS, h?.kind || ((requestsMap[myId] || {}).hall || {}).kind)+'</div><div><label class="l" for="hSize">الحجم</label>'+sel('hSize', HALL_SIZES, h?.size)+'</div></div>'+
+      '<div class="two"><div><label class="l" for="hCap">الطاقة الاستيعابية</label><input class="f" id="hCap" type="number" inputmode="numeric" value="'+esc(h?.capacity||'')+'"></div><div><label class="l" for="hSec">الأقسام</label>'+sel('hSec', SECTIONS, h?.sections)+'</div></div>'+
       '<div class="two"><div><label class="l" for="hCity">المدينة أو المحافظة</label>'+'<select class="f" id="hCity">'+cityOpts(h?.city || defCity())+'</select>'+'</div><div><label class="l" for="hDist">الحي أو المركز</label><input class="f" id="hDist" value="'+esc(h?.district||'')+'"></div></div>'+
       '<label class="l" for="hMap">رابط الموقع في قوقل ماب</label><input class="f" id="hMap" type="url" inputmode="url" dir="ltr" placeholder="https://maps.app.goo.gl/…" value="'+esc(h?.mapUrl||'')+'">'+
       '<p class="meta">من قوقل ماب: افتح موقع القاعة، اضغط «مشاركة» ثم «نسخ الرابط». وإذا عندك الإحداثيات اكتبها تحت.</p>'+
@@ -2182,7 +2189,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     const reqN = Object.values(requestsMap).filter(q => q.status === 'pending').length;
     const items = [];
     if (appRole !== 'visitor') items.push(['mine','list', TABS[appRole].find(t => t[0]==='mine')[1], '']);
-    if (appRole === 'hall' || isManager()) items.push(['halls','building', appRole === 'hall' ? 'قاعاتي' : 'القاعات', '']);
+    if (appRole === 'hall' || isManager()) items.push(['halls','building', appRole === 'hall' ? 'مقراتي' : 'القاعات والمقرات', '']);
     if (appRole === 'provider' || can('feat.svc')) items.push(['svc','tools', appRole === 'provider' ? 'خدماتي' : 'مقدّمو الخدمات', '']);
     if (can('feat.fav')) items.push(['fav','star','المفضلة', Object.keys(favs).length ? '<span class="cnt">'+Object.keys(favs).length+'</span>' : '']);
     if (can('feat.notifs')) items.push(['notifs','bell','التنبيهات والتذكير', feedUnread() ? '<span class="cnt">'+feedUnread()+'</span>' : '']);
@@ -2595,14 +2602,14 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   const fmtIban = v => v ? v.replace(/(.{4})/g, '$1 ').trim() : '';
   const maskIban = v => v ? 'SA•• •••• •••• ' + v.slice(-4) : '';
   const REG_ROLES = ['host','hall','provider'];
-  const BIZ_F = [['bizName','الاسم التجاري للمنشأة',''], ['cr','رقم السجل التجاري',''], ['license','رقم الترخيص (رخصة البلدية أو التصريح)',''], ['vat','الرقم الضريبي','(اختياري)'],
+  const BIZ_F = [['bizName','الاسم التجاري للمنشأة',''], ['cr','رقم السجل التجاري',''], ['license','رقم الترخيص (البلدية أو السياحة أو التصريح)',''], ['vat','الرقم الضريبي','(اختياري)'],
     ['naShort','العنوان الوطني المختصر','مثال: RRRD2929'], ['naBld','رقم المبنى',''], ['naSt','اسم الشارع',''], ['naDist','الحي',''], ['naZip','الرمز البريدي','']];
   function bizHtml(kind, B){
     B = B || {}; const p = kind === 'hall' ? 'bH' : 'bP';
     const top = kind === 'hall'
-      ? '<div class="two"><div><label class="l" for="'+p+'_hallName">اسم القاعة أو الاستراحة</label><input class="f" id="'+p+'_hallName" value="'+esc(B.hallName || '')+'"></div><div><label class="l" for="'+p+'_city">المحافظة</label><select class="f" id="'+p+'_city">'+cityOpts(B.city || defCity())+'</select></div></div>'
+      ? '<div class="two"><div><label class="l" for="'+p+'_hallName">اسم المقر</label><input class="f" id="'+p+'_hallName" placeholder="قاعة، استراحة، شاليه..." value="'+esc(B.hallName || '')+'"></div><div><label class="l" for="'+p+'_kind">نوع المقر</label><select class="f" id="'+p+'_kind">'+HALL_KINDS.map(k => '<option'+(k === (B.kind || HALL_KINDS[0]) ? ' selected' : '')+'>'+esc(k)+'</option>').join('')+'</select></div></div><label class="l" for="'+p+'_city">المحافظة</label><select class="f" id="'+p+'_city">'+cityOpts(B.city || defCity())+'</select>'
       : '<div class="two"><div><label class="l" for="'+p+'_cat">نوع الخدمة</label><select class="f" id="'+p+'_cat">'+Object.keys(PROV_CATS).map(c => '<option value="'+c+'"'+((B.cat || 'equip')===c?' selected':'')+'>'+PROV_CATS[c]+'</option>').join('')+'</select></div><div><label class="l" for="'+p+'_city">المحافظة</label><select class="f" id="'+p+'_city">'+cityOpts(B.city || defCity())+'</select></div></div>';
-    const fld = ([k, t, ph]) => '<div><label class="l" for="'+p+'_'+k+'">'+(kind === 'prov' && k === 'cr' ? 'السجل التجاري أو وثيقة العمل الحر' : t)+(ph === '(اختياري)' ? ' <span class="opt">(اختياري)</span>' : '')+'</label><input class="f" id="'+p+'_'+k+'"'+(['cr','vat','naBld','naZip','naShort','license'].includes(k) ? ' dir="ltr" style="text-align:right"' : '')+' value="'+esc(B[k] || '')+'"'+(ph && ph !== '(اختياري)' ? ' placeholder="'+esc(ph)+'"' : '')+'></div>';
+    const fld = ([k, t, ph]) => '<div><label class="l" for="'+p+'_'+k+'">'+(k === 'cr' ? 'السجل التجاري أو وثيقة العمل الحر' : t)+(ph === '(اختياري)' ? ' <span class="opt">(اختياري)</span>' : '')+'</label><input class="f" id="'+p+'_'+k+'"'+(['cr','vat','naBld','naZip','naShort','license'].includes(k) ? ' dir="ltr" style="text-align:right"' : '')+' value="'+esc(B[k] || '')+'"'+(ph && ph !== '(اختياري)' ? ' placeholder="'+esc(ph)+'"' : '')+'></div>';
     return top + '<label class="l" for="'+p+'_bizName">الاسم التجاري للمنشأة</label><input class="f" id="'+p+'_bizName" value="'+esc(B.bizName || '')+'">'+
       '<div class="two">'+fld(BIZ_F[1])+fld(BIZ_F[2])+'</div>'+fld(BIZ_F[3])+
       '<h4 style="margin:10px 0 0">العنوان الوطني</h4><div class="two">'+fld(BIZ_F[4])+fld(BIZ_F[5])+'</div><div class="two">'+fld(BIZ_F[6])+fld(BIZ_F[7])+'</div>'+fld(BIZ_F[8]);
@@ -2610,11 +2617,11 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   function readBiz(kind){
     const p = kind === 'hall' ? 'bH' : 'bP', g = k => { const el = $(p + '_' + k); return el ? el.value.trim() : ''; };
     const B = {city: g('city'), bizName: g('bizName'), cr: arDigits(g('cr')), license: g('license'), vat: arDigits(g('vat')), naShort: g('naShort').toUpperCase().replace(/\s+/g, ''), naBld: arDigits(g('naBld')), naSt: g('naSt'), naDist: g('naDist'), naZip: arDigits(g('naZip'))};
-    if (kind === 'hall') B.hallName = g('hallName'); else B.cat = g('cat');
-    const who = kind === 'hall' ? 'القاعة' : 'مقدّم الخدمة';
-    if (kind === 'hall' && !B.hallName) return [null, 'اكتب اسم القاعة.'];
+    if (kind === 'hall'){ B.hallName = g('hallName'); B.kind = g('kind'); } else B.cat = g('cat');
+    const who = kind === 'hall' ? 'المقر' : 'مقدّم الخدمة';
+    if (kind === 'hall' && !B.hallName) return [null, 'اكتب اسم المقر.'];
     if (!B.bizName) return [null, 'اكتب الاسم التجاري لـ' + who + '.'];
-    if (kind === 'hall' ? !/^\d{10}$/.test(B.cr) : !B.cr) return [null, kind === 'hall' ? 'رقم السجل التجاري للقاعة 10 أرقام.' : 'اكتب رقم السجل التجاري أو وثيقة العمل الحر.'];
+    if (!B.cr) return [null, 'اكتب رقم السجل التجاري أو وثيقة العمل الحر.'];
     if (!B.license) return [null, 'اكتب رقم الترخيص لـ' + who + '.'];
     if (B.vat && !/^3\d{14}$/.test(B.vat)) return [null, 'الرقم الضريبي 15 رقم ويبدأ بـ 3.'];
     if (!/^[A-Z]{4}\d{4}$/.test(B.naShort)) return [null, 'العنوان الوطني المختصر 4 حروف إنجليزية و4 أرقام، مثل RRRD2929.'];
@@ -2752,7 +2759,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
       (SUPA ? '<p class="meta" style="margin:6px 0 0">أكمل بيانات حسابك عشان نجهّز لك التطبيق.</p>' : credFields())+
       (gateMode === 'client' ? '' : '<h3 style="margin-bottom:2px">نوع نشاطك</h3><p class="meta" style="margin:0">اختر قاعة أو خدمة أو كلاهما. وحسابك يقدر كمان يحجز ويدفع المواجيب كعميل.</p>')+
       '<div class="rolepick" id="rgRoles"'+(gateMode === 'client' ? ' hidden' : '')+'>'+REG_ROLES.map(card).join('')+'</div>'+
-      '<div class="regsec" id="rgHall" hidden><h4>بيانات القاعة ونشاطها التجاري</h4>'+bizHtml('hall', {})+'</div>'+
+      '<div class="regsec" id="rgHall" hidden><h4>بيانات المقر ونشاطه التجاري</h4>'+bizHtml('hall', {})+'</div>'+
       '<div class="regsec" id="rgProv" hidden><h4>بيانات مقدّم الخدمة ونشاطه التجاري</h4>'+bizHtml('prov', {})+'</div>'+
       '<div class="regsec"><h4>بيانات الدفع والاستلام</h4><p class="meta" style="margin:2px 0">خاصة بك، وما يطلع عليها غيرك.</p>'+
         '<label class="l" for="rqIban">رقم الآيبان <span class="opt" id="rqIbanOpt">(اختياري)</span></label><input class="f" id="rqIban" dir="ltr" style="text-align:right" placeholder="SA00 0000 0000 0000 0000 0000">'+
@@ -2826,7 +2833,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     if (!isAdmin()){ $('admBody').innerHTML = '<div class="empty">هذه الصفحة لمسؤول النظام فقط.</div>'; return; }
     const reqs = Object.values(requestsMap), pend = reqs.filter(q => q.status === 'pending').length, plp = reqs.filter(q => q.planReq && !q.planReq.done).length;
     const st = [['المستخدمون', Object.keys(rolesMap).length + Object.keys(requestsMap).filter(u => !rolesMap[u]).length], ['طلبات معلّقة', pend + plp + exportReqs().filter(x => x.status === 'pending').length + allTickets().filter(t => (t.status || 'open') === 'open').length], ['مناسبات قادمة', events.filter(w => isActive(w) && w.date >= todayIso).length],
-      ['القاعات', halls.length], ['مقدّمو الخدمات', providers.length], ['المواجيب المسجّلة', allWajibs().length]];
+      ['القاعات والمقرات', halls.length], ['مقدّمو الخدمات', providers.length], ['المواجيب المسجّلة', allWajibs().length]];
     const it = (k, ic, t, d, x) => '<button data-go="'+k+'">'+ICON[ic]+'<span class="t">'+t+(d ? '<br><small class="meta">'+d+'</small>' : '')+'</span>'+(x || '')+'<span class="chev">‹</span></button>';
     $('admBody').innerHTML = '<div class="adm-stats">'+st.map(([t,n]) => '<div><b>'+fmtN(n)+'</b><small>'+t+'</small></div>').join('')+'</div>'+
       '<div class="menu" style="margin-bottom:10px">'+it('reports','list','التقارير','الإيرادات والمناسبات والمستخدمين والتقييمات')+'</div>'+
@@ -2843,7 +2850,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         it('settings','gear','الهوية والألوان','الاسم والشعار والألوان والعبارات والمناطق')+
         it('ads','megaphone','الإعلانات والنوافذ المنبثقة','')+'</div>'+
       '<h3 class="sec-t">البيانات</h3><div class="menu">'+
-        it('halls','building','القاعات','')+it('svc','tools','مقدّمو الخدمات','')+
+        it('halls','building','القاعات والمقرات','')+it('svc','tools','مقدّمو الخدمات','')+
         it('adm:log','list','سجل التسجيل','')+it('adm:settings','gear','إعدادات التسجيل','القبول التلقائي')+'</div>';
   }
   const xFee = () => settings.exportFee || {};
@@ -3270,7 +3277,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         body.innerHTML = plHtml + (pend.length || !plHtml ? '' : '') + (pend.length ? pend.map(([u,q]) => { const act = rolesOf(rolesMap[u]); const H = q.hall || {}, V = q.prov || {};
           return '<div class="f-card"><b>'+esc(q.name)+'</b><p class="meta" style="margin:2px 0"><span dir="ltr">'+esc(q.phone)+'</span>'+(q.email ? '، <span dir="ltr">'+esc(q.email)+'</span>' : '')+(q.family ? '، '+esc(q.family) : '')+'</p>'+
           '<div class="chk">'+rolesOf(q).filter(k => k !== 'visitor').map(k => '<label><input type="checkbox" data-apr="'+esc(u)+'|'+k+'"'+(act.includes(k)?' checked disabled':' checked')+'>'+APP_ROLES[k].t+(act.includes(k)?' (مفعّل)':'')+'</label>').join('')+'</div>'+
-          (q.hall || q.hallName ? '<p class="meta" style="margin:4px 0 0">القاعة: '+esc(H.hallName || q.hallName || '')+' ('+esc(H.city || q.city || '')+')'+(H.cr ? '، السجل التجاري <span dir="ltr">'+esc(H.cr)+'</span>' : '')+(H.license ? '، الرخصة <span dir="ltr">'+esc(H.license)+'</span>' : '')+'</p>' : '')+
+          (q.hall || q.hallName ? '<p class="meta" style="margin:4px 0 0">المقر: '+esc(H.hallName || q.hallName || '')+' ('+(H.kind ? esc(H.kind)+'، ' : '')+esc(H.city || q.city || '')+')'+(H.cr ? '، السجل التجاري <span dir="ltr">'+esc(H.cr)+'</span>' : '')+(H.license ? '، الرخصة <span dir="ltr">'+esc(H.license)+'</span>' : '')+'</p>' : '')+
           (q.prov || q.cat ? '<p class="meta" style="margin:4px 0 0">الخدمة: '+esc(catName(V.cat || q.cat))+' ('+esc(V.city || q.city || '')+')'+(V.cr ? '، السجل/الوثيقة <span dir="ltr">'+esc(V.cr)+'</span>' : '')+(V.license ? '، الترخيص <span dir="ltr">'+esc(V.license)+'</span>' : '')+'</p>' : '')+
           (q.ibanTail ? '<p class="meta" style="margin:4px 0 0">الآيبان مسجّل وينتهي بـ <span dir="ltr">'+esc(q.ibanTail)+'</span> (البيانات الكاملة خاصة بالمستخدم)</p>' : '')+
           (q.note ? '<p class="meta" style="margin:0">'+esc(q.note)+'</p>' : '')+'<p class="meta" style="margin:0">'+esc(stampOf(q.at))+'</p>'+
@@ -4002,7 +4009,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         '<div class="two"><div><label class="l" for="pfPw">كلمة مرور جديدة <span class="opt">(اتركها فاضية إذا ما تبي تغيّرها)</span></label><input class="f" id="pfPw" type="password" autocomplete="new-password"></div><div><label class="l" for="pfPw2">تأكيدها</label><input class="f" id="pfPw2" type="password" autocomplete="new-password"></div></div>'+
         '<h3 class="sec-t">صفاتي</h3><p class="meta" style="margin:0">'+mine.map(k => APP_ROLES[k].t).join('، ')+'</p>'+
         (mode === 'shared' ? '<div class="chk">'+['hall','provider'].filter(k => !has(k)).map(k => '<label><input type="checkbox" data-addrole="'+k+'">أضف صفة '+APP_ROLES[k].t+'</label>').join('')+'</div>' : '')+
-        '<div class="regsec" id="rgHall"'+(show('hall') ? '' : ' hidden')+'><h4>بيانات القاعة ونشاطها التجاري</h4>'+bizHtml('hall', q.hall || {hallName: q.hallName, city: q.city})+'</div>'+
+        '<div class="regsec" id="rgHall"'+(show('hall') ? '' : ' hidden')+'><h4>بيانات المقر ونشاطه التجاري</h4>'+bizHtml('hall', q.hall || {hallName: q.hallName, city: q.city})+'</div>'+
         '<div class="regsec" id="rgProv"'+(show('provider') ? '' : ' hidden')+'><h4>بيانات مقدّم الخدمة ونشاطه التجاري</h4>'+bizHtml('prov', q.prov || {cat: q.cat, city: q.city})+'</div>'+
         '<h3 class="sec-t">بيانات الدفع والاستلام</h3><p class="meta" style="margin:0">خاصة بك وحدك، ما يشوفها أي مستخدم آخر.</p>'+
         '<label class="l" for="pfIban">رقم الآيبان</label><input class="f" id="pfIban" dir="ltr" style="text-align:right" placeholder="SA00 0000 0000 0000 0000 0000" value="'+esc(payDoc.iban || '')+'">'+

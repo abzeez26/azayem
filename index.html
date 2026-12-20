@@ -3991,6 +3991,8 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     openSheet('صفحتي الشخصية', () => {
       const q = requestsMap[myId] || {}, rr = rolesMap[myId] || {}, acc = payDoc.accept || {}, mine = myRoles();
       const has = k => mine.includes(k) || rolesOf(q).includes(k);
+      // بيانات القاعة/مقدّم الخدمة تظهر فقط وأنت داخل بتلك الصفة
+      const show = k => has(k) && appRole === k;
       $('sheetBody').innerHTML =
         '<h3 class="sec-t" style="margin-top:0">بياناتي</h3>'+
         '<label class="l" for="pfName">الاسم الكامل</label><input class="f" id="pfName" value="'+esc(q.name || rr.name || myName || '')+'">'+
@@ -4000,8 +4002,8 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         '<div class="two"><div><label class="l" for="pfPw">كلمة مرور جديدة <span class="opt">(اتركها فاضية إذا ما تبي تغيّرها)</span></label><input class="f" id="pfPw" type="password" autocomplete="new-password"></div><div><label class="l" for="pfPw2">تأكيدها</label><input class="f" id="pfPw2" type="password" autocomplete="new-password"></div></div>'+
         '<h3 class="sec-t">صفاتي</h3><p class="meta" style="margin:0">'+mine.map(k => APP_ROLES[k].t).join('، ')+'</p>'+
         (mode === 'shared' ? '<div class="chk">'+['hall','provider'].filter(k => !has(k)).map(k => '<label><input type="checkbox" data-addrole="'+k+'">أضف صفة '+APP_ROLES[k].t+'</label>').join('')+'</div>' : '')+
-        '<div class="regsec" id="rgHall"'+(has('hall') ? '' : ' hidden')+'><h4>بيانات القاعة ونشاطها التجاري</h4>'+bizHtml('hall', q.hall || {hallName: q.hallName, city: q.city})+'</div>'+
-        '<div class="regsec" id="rgProv"'+(has('provider') ? '' : ' hidden')+'><h4>بيانات مقدّم الخدمة ونشاطه التجاري</h4>'+bizHtml('prov', q.prov || {cat: q.cat, city: q.city})+'</div>'+
+        '<div class="regsec" id="rgHall"'+(show('hall') ? '' : ' hidden')+'><h4>بيانات القاعة ونشاطها التجاري</h4>'+bizHtml('hall', q.hall || {hallName: q.hallName, city: q.city})+'</div>'+
+        '<div class="regsec" id="rgProv"'+(show('provider') ? '' : ' hidden')+'><h4>بيانات مقدّم الخدمة ونشاطه التجاري</h4>'+bizHtml('prov', q.prov || {cat: q.cat, city: q.city})+'</div>'+
         '<h3 class="sec-t">بيانات الدفع والاستلام</h3><p class="meta" style="margin:0">خاصة بك وحدك، ما يشوفها أي مستخدم آخر.</p>'+
         '<label class="l" for="pfIban">رقم الآيبان</label><input class="f" id="pfIban" dir="ltr" style="text-align:right" placeholder="SA00 0000 0000 0000 0000 0000" value="'+esc(payDoc.iban || '')+'">'+
         '<div class="two"><div><label class="l" for="pfBank">البنك</label><input class="f" id="pfBank" value="'+esc(payDoc.bank || '')+'"></div><div><label class="l" for="pfHolder">اسم صاحب الحساب</label><input class="f" id="pfHolder" value="'+esc(payDoc.holder || '')+'"></div></div>'+
@@ -4012,7 +4014,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         '<h3 class="sec-t">حسابي</h3><div class="row-btns"><button class="btn" data-legal="privacy">سياسة الخصوصية</button><button class="btn danger" id="pfDelAcc">حذف حسابي</button></div>';
       $('closeS').onclick = closeSheet;
       $('pfDelAcc').onclick = deleteAccount;
-      $('sheetBody').querySelectorAll('[data-addrole]').forEach(c => c.onchange = () => { $(c.dataset.addrole === 'hall' ? 'rgHall' : 'rgProv').hidden = !c.checked && !has(c.dataset.addrole); });
+      $('sheetBody').querySelectorAll('[data-addrole]').forEach(c => c.onchange = () => { $(c.dataset.addrole === 'hall' ? 'rgHall' : 'rgProv').hidden = !c.checked && !show(c.dataset.addrole); });
       $('pfSave').onclick = async () => {
         const err = t => { $('pfErr').textContent = t; };
         const name = $('pfName').value.trim(), phone = $('pfPhone').value.trim(), email = $('pfEmail').value.trim();
@@ -4027,7 +4029,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
         const addRoles = [...$('sheetBody').querySelectorAll('[data-addrole]:checked')].map(c => c.dataset.addrole);
         if (!$('rgHall').hidden){ const [B, e2] = readBiz('hall'); if (e2) return err(e2); nq.hall = B; nq.hallName = B.hallName; nq.city = B.city; }
         if (!$('rgProv').hidden){ const [B, e2] = readBiz('prov'); if (e2) return err(e2); nq.prov = B; nq.cat = B.cat; if (!nq.city) nq.city = B.city; }
-        if ((has('hall') || has('provider') || addRoles.length) && !iban) return err('الآيبان مطلوب لملاك القاعات ومقدّمي الخدمات.');
+        if ((show('hall') || show('provider') || addRoles.length) && !iban) return err('الآيبان مطلوب لملاك القاعات ومقدّمي الخدمات.');
         if (addRoles.length){ nq.roles = [...new Set(rolesOf(q).filter(k => k !== 'host').concat(addRoles))]; nq.role = nq.roles[0]; if (addRoles.some(k => !autoOk(k))) nq.status = 'pending'; }
         const accept = Object.assign({}, payDoc.accept || {}); if ($('pfAcc')) $('pfAcc').querySelectorAll('input').forEach(c => accept[c.value] = c.checked);
         payDoc = Object.assign({}, payDoc, {iban: fmtIban(iban), bank: $('pfBank').value.trim(), holder: $('pfHolder').value.trim(), stc, accept, pref: $('pfPref').value});

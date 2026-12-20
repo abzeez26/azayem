@@ -512,6 +512,7 @@ details.uperm summary{cursor:pointer;color:var(--gold-ink);font-size:.88rem;marg
         <select id="fCity" aria-label="المدينة"></select>
       </div>
       <div class="filters">
+        <select id="fTribe" aria-label="القبيلة أو العائلة"></select>
         <select id="fHall" aria-label="القاعة"></select>
         <select id="fSt" aria-label="الحالة"></select>
       </div>
@@ -578,7 +579,7 @@ details.uperm summary{cursor:pointer;color:var(--gold-ink);font-size:.88rem;marg
       <label class="l" for="bType">نوع المناسبة</label>
       <select class="f" id="bType"></select>
       <label class="l" for="bHost">صاحب المناسبة</label><input class="f" id="bHost" autocomplete="off" placeholder="مثال: محمد بن عبدالله">
-      <input type="hidden" id="bFamily">
+      <label class="l" for="bFamily">القبيلة أو العائلة <span class="opt">(اختياري، يساعد الناس يلقون مناسبتك وينتبهون للتعارض)</span></label><input class="f" id="bFamily" autocomplete="off" list="famList" placeholder="مثال: آل فلان، أو قبيلة كذا"><datalist id="famList"></datalist>
       <div id="bBrideW"><label class="l" for="bBride">أهل العروس <span class="opt">(اختياري)</span></label><input class="f" id="bBride"></div>
       <label class="l" for="bDateBtn">تاريخ المناسبة</label>
       <input type="hidden" id="bDate">
@@ -732,7 +733,10 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   const viewOnly = () => mode === 'shared' && role === 'viewer';
   let contactsDoc = {list:[], groups:[]}, invitesDoc = {templates:[], campaigns:[]}, privReady = false;
   let editing = null, draft = null, detailKey = null, curView = 'home', stack = [];
-  let viewMode = 'cards', fType = 'all', fCity = 'all';
+  let viewMode = 'cards', fType = 'all', fCity = 'all', fTribe = 'all';
+  const famKey = t => String(t || '').replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/^(قبيله|عائله|اسره)\s+/, '').replace(/^(ال|ا?ل)\s+/, '').replace(/\s+/g, ' ').trim();
+  const famList = () => { const m = new Map(); for (const w of visibleEvents()) { const k = famKey(w.family); if (k && !m.has(k)) m.set(k, w.family.trim()); } return [...m.entries()].sort((a,b) => a[1].localeCompare(b[1], 'ar')); };
+  const sameFam = (a, b) => { const x = famKey(a), y = famKey(b); return !!(x && y && (x === y || x.includes(y) || y.includes(x))); };
   const now = new Date();
   let fY = String(now.getFullYear()), fM = 'all';
   let viewY = now.getFullYear(), viewM = now.getMonth();
@@ -883,11 +887,11 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   const DEF_PLANS = {
     host:[{id:'free', name:'الأساسية', price:0, period:'', feats:['مناسبة واحدة نشطة','استعراض المناسبات والمفضلة','تسجيل المواجيب ودفعها وطباعة البيان'], lim:{events:1, invites:0, xlsx:0}},
           {id:'plus', name:'المميزة', price:99, period:'للمناسبة', feats:['حتى 3 مناسبات نشطة','دعوات واتساب بالقوالب والجدولة','تنزيل كشف المواجيب إكسل','طلب مقدّمي الخدمات'], lim:{events:3, invites:1, xlsx:1}}],
-    hall:[{id:'free', name:'الأساسية', price:0, period:'', feats:['قاعة واحدة','استقبال طلبات الحجز وإرسال العروض'], lim:{halls:1, partners:0, featured:0}},
-          {id:'pro', name:'الاحترافية', price:299, period:'شهرياً', feats:['حتى 3 قاعات','ربط مقدّمي الخدمات بالقاعة','ظهور مميّز أول القائمة'], lim:{halls:3, partners:1, featured:1}},
-          {id:'biz', name:'المؤسسات', price:799, period:'شهرياً', feats:['قاعات غير محدودة','كل مزايا الاحترافية','دعم مخصّص'], lim:{halls:99, partners:1, featured:1}}],
+    hall:[{id:'free', name:'الأساسية', price:0, period:'', feats:['مقر واحد','استقبال طلبات الحجز وإرسال العروض'], lim:{halls:1, partners:0, featured:0}},
+          {id:'pro', name:'الاحترافية', price:999, period:'سنوياً', feats:['حتى 3 مقرات','ربط مقدّمي الخدمات بالمقر','ظهور مميّز أول القائمة'], lim:{halls:3, partners:1, featured:1}},
+          {id:'biz', name:'المؤسسات', price:2499, period:'سنوياً', feats:['مقرات غير محدودة','كل مزايا الاحترافية','دعم مخصّص'], lim:{halls:99, partners:1, featured:1}}],
     provider:[{id:'free', name:'الأساسية', price:0, period:'', feats:['خدمة واحدة في الدليل','استقبال الطلبات والرد عليها'], lim:{listings:1, featured:0}},
-          {id:'pro', name:'المميزة', price:149, period:'شهرياً', feats:['حتى 5 خدمات في الدليل','ظهور مميّز أول الدليل','شارة «مميّز»'], lim:{listings:5, featured:1}}],
+          {id:'pro', name:'المميزة', price:299, period:'سنوياً', feats:['حتى 5 خدمات في الدليل','ظهور مميّز أول الدليل','شارة «مميّز»'], lim:{listings:5, featured:1}}],
   };
   const LIM_DEFS = {host:[['events','عدد المناسبات النشطة'],['invites','الدعوات (1 متاح، 0 لا)'],['xlsx','تنزيل إكسل (1/0)']], hall:[['halls','عدد القاعات'],['partners','ربط مقدّمي الخدمات (1/0)'],['featured','ظهور مميّز (1/0)']], provider:[['listings','عدد الخدمات'],['featured','ظهور مميّز (1/0)']]};
   const plansOn = () => settings.plansOn !== false;
@@ -901,8 +905,12 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     return list.find(p => p.id === id) || list[0];
   }
   const isExempt = uid => !!(settings.planExempt && settings.planExempt[uid]);
+  // الفترة المجانية لملاك المقرات ومقدّمي الخدمات (مفعّلة افتراضياً)
+  const bizFree = () => { const f = settings.bizFree || {}; if (f.on === false) return false; return !f.until || todayIso <= f.until; };
+  const bizFreeTxt = () => { const f = settings.bizFree || {}; return f.until ? 'حتى ' + fullDate(f.until) : 'حالياً'; };
   function lim(key){
     if (appRole === 'admin' || !plansOn() || isExempt(myId)) return Infinity;
+    if (['hall','provider'].includes(appRole) && bizFree()) return Infinity;
     const p = planOf(myId, appRole); if (!p || !p.lim || !(key in p.lim)) return Infinity;
     return Number(p.lim[key]) || 0;
   }
@@ -1181,6 +1189,8 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     $('fSt').innerHTML = Object.keys(ST_F).filter(k => k !== 'mine' || events.some(w => ownedHere(w))).map(k => '<option value="'+k+'"'+(fSt===k?' selected':'')+'>'+ST_F[k]+'</option>').join('');
     $('fType').innerHTML = '<option value="all">كل الأنواع</option>' + Object.keys(TYPES).map(k => '<option value="'+k+'"'+(fType===k?' selected':'')+'>'+tName(k)+'</option>').join('');
     $('fCity').innerHTML = '<option value="all"'+(fCity==='all'?' selected':'')+'>كل المدن</option>' + cityOpts(fCity);
+    { const fl = famList(); if (fTribe !== 'all' && !fl.some(([k]) => k === famKey(fTribe))) fTribe = 'all';
+      $('fTribe').innerHTML = '<option value="all">كل القبائل والعائلات</option>' + fl.map(([k, n]) => '<option value="'+esc(n)+'"'+(fTribe !== 'all' && famKey(fTribe) === k ? ' selected' : '')+'>'+esc(n)+'</option>').join(''); $('fTribe').hidden = !fl.length; }
     const years = new Set([now.getFullYear(), now.getFullYear()+1]);
     for (const w of events) years.add(Number(w.date.slice(0,4)));
     const ys = [...years].sort((a,b)=>a-b);
@@ -1195,6 +1205,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   $('fHall').onchange = e => { fHall = e.target.value; renderEvents(); };
   $('fSt').onchange = e => { fSt = e.target.value; renderEvents(); };
   $('fCity').onchange = e => { fCity = e.target.value; renderEvents(); };
+  $('fTribe').onchange = e => { fTribe = e.target.value; renderEvents(); };
   $('fYear').onchange = e => { fY = e.target.value; renderEvents(); };
   $('fMonth').onchange = e => { fM = e.target.value; renderEvents(); };
   $('q').oninput = () => renderEvents();
@@ -1209,6 +1220,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     let items = visibleEvents().filter(w => (fY === 'all' || w.date.startsWith(fY + '-')) && (fM === 'all' || w.date.slice(5,7) === fM));
     if (fType !== 'all') items = items.filter(w => w.type === fType);
     if (fCity !== 'all') items = items.filter(w => cityOf(w) === fCity);
+    if (fTribe !== 'all') items = items.filter(w => sameFam(w.family, fTribe));
     if (onlyFav) items = items.filter(isFav);
     if (fHall !== 'all') items = items.filter(w => venueOf(w) === fHall);
     if (fSt === 'confirmed') items = items.filter(w => statusOf(w) === 'confirmed');
@@ -1507,6 +1519,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     const r = rolesMap[myId] || {}, q = requestsMap[myId] || {};
     $('bHost').value = w ? w.host : (appRole === 'host' ? (r.name || q.name || myName || '') : '');
     $('bFamily').value = w?.family || '';
+    $('famList').innerHTML = famList().map(([k, n]) => '<option value="'+esc(n)+'">').join('');
     $('bBride').value = w?.bride || ''; $('bTime').value = /^\d{2}:\d{2}$/.test(w?.time || '') ? w.time : ''; $('bGuests').value = w?.guests || '';
     const mh0 = !w && appRole === 'hall' ? myHalls()[0] : null;
     { const c0 = w ? (cityOf(w) || '') : (mh0 && mh0.city) || ''; bReg = c0 ? regionOf(c0) : regionOf(defCity()); bCty = c0; bCtr = w ? (w.center || '') : (mh0 && mh0.center) || ''; renderLoc(); }
@@ -1537,7 +1550,8 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     $('bCenter').innerHTML = '<option value="">'+(bCty && !cs.length ? 'لا توجد مراكز' : 'كل المراكز')+'</option>' + cs.map(c => '<option'+(c===bCtr?' selected':'')+'>'+esc(c)+'</option>').join('');
   }
   $('bRegion').onchange = e => { bReg = e.target.value; bCty = ''; bCtr = ''; selHall = ''; renderLoc(); renderHallPick(); };
-  $('bCity').onchange = e => { bCty = e.target.value; bCtr = ''; selHall = ''; renderLoc(); renderHallPick(); };
+  $('bCity').onchange = e => { bCty = e.target.value; bCtr = ''; selHall = ''; renderLoc(); renderHallPick(); renderClash(); };
+  $('bFamily').oninput = () => renderClash();
   $('bCenter').onchange = e => { bCtr = e.target.value; selHall = ''; renderHallPick(); };
   let bKindF = 'all';
   function renderHallPick(){
@@ -1598,10 +1612,23 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
     const t = $('bDateTxt');
     if (d){ t.textContent = fullDate(d); t.classList.remove('ph'); } else { t.textContent = 'اختر التاريخ من التقويم'; t.classList.add('ph'); }
     $('hijriOut').textContent = d ? 'يوافق ' + fmtHfull.format(parse(d)) + 'هـ' : '';
-    const others = d ? events.filter(w => isActive(w) && w.date === d && !(editing && w.key === editing.key)) : [];
+    renderClash();
+  }
+  // إشعار تعارض: للعلم فقط، ما يمنع الحجز
+  function renderClash(){
+    const d = $('bDate').value, fam = $('bFamily').value, city = typeof bCty === 'string' ? bCty : '';
     const box = $('clashBox');
-    if (others.length){ box.innerHTML = '<strong>في هذا اليوم '+others.length+' مناسبة مسجّلة</strong><br>' + others.map(o => esc(o.title) + (venueOf(o) ? ' في ' + esc(venueOf(o)) : '')).join('<br>'); box.classList.add('show'); }
-    else box.classList.remove('show');
+    const others = d ? events.filter(w => isActive(w) && w.date === d && !(editing && w.key === editing.key)) : [];
+    if (!others.length){ box.classList.remove('show'); box.innerHTML = ''; return; }
+    const tag = o => [sameFam(o.family, fam) ? 'نفس القبيلة أو العائلة' : '', city && cityOf(o) === city ? 'نفس المحافظة' : ''].filter(Boolean);
+    const rank = o => (sameFam(o.family, fam) ? 2 : 0) + (city && cityOf(o) === city ? 1 : 0);
+    const list = others.slice().sort((a, b) => rank(b) - rank(a));
+    const hot = list.filter(o => rank(o) > 0).length;
+    box.innerHTML = '<strong>⚠️ تنبيه تعارض: في هذا اليوم '+others.length+' مناسبة مسجّلة'+(hot ? '، منها '+hot+' قريبة منك' : '')+'</strong><br>' +
+      list.slice(0, 6).map(o => '• ' + esc(o.title) + (o.family ? ' (' + esc(o.family) + ')' : '') + (venueOf(o) ? ' في ' + esc(venueOf(o)) : '') + (cityOf(o) ? '، ' + esc(cityOf(o)) : '') + (tag(o).length ? ' <b>[' + tag(o).join('، ') + ']</b>' : '')).join('<br>') +
+      (list.length > 6 ? '<br>و' + (list.length - 6) + ' غيرها' : '') +
+      '<br><small>التنبيه للعلم فقط، وتقدر تكمل الحجز عادي.</small>';
+    box.classList.add('show');
   }
 
   function collectDraft(){
@@ -3187,6 +3214,7 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
       let h = '<p class="meta" style="margin-top:0">باقات '+esc(APP_ROLES[rl] ? APP_ROLES[rl].t : '')+'. اختر اللي يناسبك، وتقدر تغيّرها متى ما تبي.</p>';
       if (!plansOn()) h += '<div class="note-box">نظام الباقات موقوف حالياً، وكل المزايا متاحة لك.</div>';
       else if (isExempt(myId)) h += '<div class="note-box"><b>حسابك معفى من الاشتراك</b>، وكل المزايا متاحة لك بدون حدود.</div>';
+      else if (['hall','provider'].includes(rl) && bizFree()) h += '<div class="note-box"><b>🎁 الاشتراك مجاني '+esc(bizFreeTxt())+'</b><br>كل المزايا متاحة لك بدون حدود. بعد انتهاء الفترة المجانية يكون الاشتراك سنوياً حسب الباقات التالية.</div>';
       if (pr) h += '<div class="note-box">طلبك للاشتراك في «'+esc((list.find(p => p.id === pr.plan) || {}).name || '')+'» عند المسؤول للتفعيل.</div>';
       h += list.map(p => '<div class="plan'+(cur && cur.id === p.id ? ' cur' : '')+'">'+(cur && cur.id === p.id ? '<span class="st ok tagc">باقتك الحالية</span>' : '')+
         '<h4>'+esc(p.name)+'</h4><div class="pr">'+(Number(p.price) ? fmtN(p.price)+' <small>ريال '+esc(p.period || '')+'</small>' : 'مجانية')+'</div>'+
@@ -3205,6 +3233,10 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
   function plansAdminHtml(){
     const P0 = allPlans();
     let h = '<div class="toggle-row"><span><b>تفعيل نظام الباقات</b><br><small class="meta">إذا أوقفته، كل المزايا متاحة للجميع بدون حدود</small></span><input type="checkbox" id="plOn"'+(plansOn()?' checked':'')+'></div>';
+    { const bf = settings.bizFree || {};
+      h += '<div class="f-card" style="margin-top:10px"><b>الفترة المجانية لملاك المقرات ومقدّمي الخدمات</b><p class="meta" style="margin:4px 0">خلالها تنفتح لهم كل المزايا بلا اشتراك، وبعدها تطبَّق الباقات السنوية.</p>'+
+        '<div class="toggle-row"><span>مفعّلة</span><input type="checkbox" id="bfOn"'+(bf.on !== false ? ' checked' : '')+'></div>'+
+        '<label class="l" for="bfUntil">تنتهي في <span class="opt">(اتركه فاضي إذا ما حددت موعد)</span></label><input class="f" id="bfUntil" type="date" value="'+esc(bf.until || '')+'"></div>'; }
     for (const rl of ['host','hall','provider','visitor']){
       h += '<h3 class="sec-t">'+APP_ROLES[rl].t+'</h3>' + (rl === 'host' ? '<div class="toggle-row"><span><b>باقات العملاء</b><br><small class="meta">موقفة: العميل يسجّل مناسبات بلا حد، ويدفع فقط رسوم فتح كشف المواجيب لكل مناسبة</small></span><input type="checkbox" id="hpOn"'+(hostPlansOn()?' checked':'')+'></div>' : '') + P0[rl].map((p, i) => '<div class="f-card" data-pl="'+rl+'#'+i+'">'+
         '<div class="two"><div><label class="l">اسم الباقة</label><input class="f" data-k="name" value="'+esc(p.name)+'"></div><div><label class="l">السعر (ريال)</label><input class="f" data-k="price" type="number" inputmode="numeric" value="'+esc(p.price)+'"></div></div>'+
@@ -3225,6 +3257,8 @@ const brandName = () => [settings.appName || 'رحابة', settings.subtitle].fi
       return P0; };
     $('plOn').onchange = () => saveSettings({plansOn: $('plOn').checked});
     if ($('hpOn')) $('hpOn').onchange = () => saveSettings({hostPlans: $('hpOn').checked});
+    const bfSave = () => saveSettings({bizFree: {on: $('bfOn').checked, until: $('bfUntil').value || ''}});
+    if ($('bfOn')){ $('bfOn').onchange = bfSave; $('bfUntil').onchange = bfSave; }
     body.querySelectorAll('[data-pladd]').forEach(b => b.onclick = () => { const P0 = collect(); const rl = b.dataset.pladd; P0[rl].push({id: 'p' + Date.now().toString(36), name: 'باقة جديدة', price: 0, period: 'شهرياً', feats: [], lim: Object.assign({}, P0[rl][0].lim)}); saveSettings({plans: P0}); });
     body.querySelectorAll('[data-pldel]').forEach(b => b.onclick = async () => { if (!await askConfirm('حذف الباقة؟')) return; const P0 = collect(); const [rl, i] = b.dataset.pldel.split('#'); P0[rl].splice(+i, 1); saveSettings({plans: P0}); });
     $('plSave').onclick = () => { saveSettings({plans: collect()}); toast('تم حفظ الباقات'); };

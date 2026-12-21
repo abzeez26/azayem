@@ -1,4 +1,4 @@
-/* رحابة — طبقة الربط مع Supabase
+/* عزايم — طبقة الربط مع Supabase
    توفّر للتطبيق نفس الواجهة اللي كان يستخدمها داخل Claude (db / user / downloads)
    وتعرض شاشة الدخول والتسجيل قبل تشغيل التطبيق. */
 (function () {
@@ -76,7 +76,7 @@
       const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
       el = document.createElement('div'); el.id = 'sbAuth'; document.body.appendChild(el);
     }
-    const name = CFG.appName || 'رحابة';
+    const name = CFG.appName || 'عزايم';
     el.innerHTML = '<div class="card"><h1>' + esc(name) + '</h1><p class="sub">' + esc(CFG.slogan || 'تنظيم المناسبات والحجوزات والمواجيب') + '</p>' + inner + '</div>';
     return el;
   }
@@ -148,7 +148,7 @@
       '<p class="meta">إذا سجّلت بريدك الإلكتروني نرسل لك رابطاً لتعيين كلمة مرور جديدة. وإذا سجّلت برقم الجوال فقط، تواصل مع مسؤول التطبيق ليعيد تعيينها لك.</p>' +
       '<label for="sbFE">البريد الإلكتروني المسجّل</label><input id="sbFE" class="ltr" type="email">' +
       '<div class="err" id="sbE"></div><button class="go" id="sbGo">أرسل الرابط</button>' +
-      (CFG.supportWhatsapp ? '<a class="go" style="display:block;text-align:center;text-decoration:none;background:#1F8B4C;margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/' + intlPhone(CFG.supportWhatsapp) + '?text=' + encodeURIComponent('السلام عليكم، نسيت كلمة المرور في تطبيق ' + (CFG.appName || 'رحابة') + '، ورقم جوالي المسجّل: ') + '">سجّلت برقم الجوال؟ تواصل مع الدعم واتساب</a>' : '') +
+      (CFG.supportWhatsapp ? '<a class="go" style="display:block;text-align:center;text-decoration:none;background:#1F8B4C;margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/' + intlPhone(CFG.supportWhatsapp) + '?text=' + encodeURIComponent('السلام عليكم، نسيت كلمة المرور في تطبيق ' + (CFG.appName || 'عزايم') + '، ورقم جوالي المسجّل: ') + '">سجّلت برقم الجوال؟ تواصل مع الدعم واتساب</a>' : '') +
       '<div style="text-align:center"><button class="lnk" id="sbBack">رجوع</button></div>';
     $('sbBack').onclick = () => showAuth('in');
     $('sbGo').onclick = async () => {

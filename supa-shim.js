@@ -3,9 +3,9 @@
    وتعرض شاشة الدخول والتسجيل قبل تشغيل التطبيق. */
 (function () {
   'use strict';
-  const CFG = window.RAHABA_CONFIG || {};
-  const PHONE_DOMAIN = CFG.phoneDomain || 'phone.rahaba.app';
-  window.RAHABA_SUPA = true;
+  const CFG = (window.AZAYEM_CONFIG || window.RAHABA_CONFIG) || {};
+  const PHONE_DOMAIN = CFG.phoneDomain || 'phone.azayem.app';
+  window.AZAYEM_SUPA = true;
 
   if (!window.supabase || !CFG.supabaseUrl || !CFG.supabaseAnonKey || /YOUR_/.test(CFG.supabaseUrl + CFG.supabaseAnonKey)) {
     document.addEventListener('DOMContentLoaded', () => fatal('إعدادات الربط ناقصة. افتح ملف config.js واكتب رابط مشروع Supabase والمفتاح العام (anon key).'));
@@ -18,7 +18,7 @@
   const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
-  window.RAHABA_SB = sb;
+  window.AZAYEM_SB = sb;
 
   // ---------- أدوات ----------
   const arDigits = t => String(t || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
@@ -458,9 +458,9 @@
   };
 
   // ---------- واجهة للتطبيق ----------
-  window.RAHABA = {
+  window.AZAYEM = {
     meta: () => (session && session.user && session.user.user_metadata) || {},
-    loginId: () => { const u = session && session.user; if (!u) return ''; return u.email && !u.email.endsWith('@' + PHONE_DOMAIN) ? u.email : ((u.user_metadata && u.user_metadata.phone) || ''); },
+    loginId: () => { const u = session && session.user; if (!u) return ''; return u.email && !u.email.endsWith('@' + PHONE_DOMAIN) && !/@phone\.(rahaba|azayem)\.app$/.test(u.email) ? u.email : ((u.user_metadata && u.user_metadata.phone) || ''); },
     signOut: async () => { try { await sb.auth.signOut(); } catch (e) { } location.reload(); },
     setPassword: async pw => { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw wrapErr(error); },
     deleteMe: async () => { const { error } = await sb.rpc('delete_my_account'); if (error) throw wrapErr(error); try { await sb.auth.signOut(); } catch (e) { } },

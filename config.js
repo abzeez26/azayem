@@ -6,5 +6,5 @@ window.AZAYEM_CONFIG = {
   slogan: 'كل تفاصيل فرحتك في مكان واحد',
   phoneDomain: 'phone.azayem.app',
   supportWhatsapp: '',
-  turnstileSiteKey: '0x4AAAAAAAHAMlMhxjP5rqT9E'
+  turnstileSiteKey: '0x4AAAAAAHAMlMhxjP5rqT9E'
 };

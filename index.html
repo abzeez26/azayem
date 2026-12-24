@@ -1159,6 +1159,7 @@ const brandName = () => [settings.appName || 'عزايم', settings.subtitle].fi
     else if (k === 'legaladm') openLegalAdmin();
     else if (k === 'reports') openReports();
     else if (k === 'tkadmin') openSupportAdmin();
+    else if (k === 'backup') doBackup();
     else if (k.indexOf('adm:') === 0){ uTab = k.slice(4); openUsers(); }
     else { closeSheet(); show(k); }
   });
@@ -2606,6 +2607,18 @@ const brandName = () => [settings.appName || 'عزايم', settings.subtitle].fi
     return pages;
   }
   function dataUrlToBlob(u){ const b = atob(u.split(',')[1]); const a = new Uint8Array(b.length); for (let i=0;i<b.length;i++) a[i] = b.charCodeAt(i); return new Blob([a], {type:'image/png'}); }
+  // نسخة احتياطية كاملة (الموقع الرسمي فقط)
+  async function doBackup(){
+    if (!isAdmin() || !(window.AZAYEM && window.AZAYEM.backup)) return;
+    toast('جاري تجهيز النسخة الاحتياطية...');
+    try {
+      const data = await window.AZAYEM.backup();
+      const n = Object.values(data.tables).reduce((a, t) => a + (Array.isArray(t) ? t.length : 0), 0);
+      const blob = new Blob([JSON.stringify(data)], {type: 'application/json'});
+      await saveFile('azayem-backup-' + todayIso + '.json', blob);
+      toast('تم تنزيل النسخة الاحتياطية (' + fmtN(n) + ' سجل). احفظها في مكان آمن.');
+    } catch(e){ toast('تعذّر تجهيز النسخة: ' + (e && e.message || e)); }
+  }
   async function saveFile(name, blob, fallbackUrl){
     if (!downloads){ toast('اضغط مطولاً على الصورة لحفظها'); return; }
     try { await downloads.save({filename: name, data: blob}); }
@@ -2881,7 +2894,8 @@ const brandName = () => [settings.appName || 'عزايم', settings.subtitle].fi
         it('ads','megaphone','الإعلانات والنوافذ المنبثقة','')+'</div>'+
       '<h3 class="sec-t">البيانات</h3><div class="menu">'+
         it('halls','building','القاعات والمقرات','')+it('svc','tools','مقدّمو الخدمات','')+
-        it('adm:log','list','سجل التسجيل','')+it('adm:settings','gear','إعدادات التسجيل','القبول التلقائي')+'</div>';
+        it('adm:log','list','سجل التسجيل','')+it('adm:settings','gear','إعدادات التسجيل','القبول التلقائي')+
+        (window.AZAYEM && window.AZAYEM.backup ? it('backup','list','نسخة احتياطية كاملة','تنزيل كل بيانات التطبيق في ملف واحد، احفظه شهرياً') : '')+'</div>';
   }
   const xFee = () => settings.exportFee || {};
   const xRec = (w, uid) => { const d = exportPay[uid || myId]; return d && d.items && d.items[w.key] || null; };

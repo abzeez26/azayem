@@ -34,8 +34,28 @@
   const synth = phone => 'p' + intlPhone(phone) + '@' + PHONE_DOMAIN;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clone = v => v == null ? v : JSON.parse(JSON.stringify(v));
+  // ===== التحقق من أن المستخدم إنسان (Cloudflare Turnstile) — يشتغل فقط إذا حطيت turnstileSiteKey في config.js
+  const CAP = String(CFG.turnstileSiteKey || '').trim();
+  let capTok = '', capId = null, capLoad = null;
+  function loadCap() {
+    if (!CAP || window.turnstile) return Promise.resolve();
+    if (!capLoad) capLoad = new Promise(res => { const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true; s.onload = res; s.onerror = res; document.head.appendChild(s); });
+    return capLoad;
+  }
+  const capHtml = () => CAP ? '<div id="sbCap" style="margin-top:14px;display:flex;justify-content:center;min-height:65px"></div>' : '';
+  async function mountCap() {
+    capTok = ''; capId = null; if (!CAP) return;
+    await loadCap(); const el = document.getElementById('sbCap');
+    if (!el || !window.turnstile) return;
+    try { capId = window.turnstile.render(el, { sitekey: CAP, language: 'ar', callback: t => { capTok = t; }, 'expired-callback': () => { capTok = ''; }, 'error-callback': () => { capTok = ''; } }); } catch (e) { }
+  }
+  const capOpt = () => CAP ? { captchaToken: capTok } : {};
+  function capReset() { capTok = ''; try { if (capId !== null && window.turnstile) window.turnstile.reset(capId); } catch (e) { } }
+  function capMissing(E) { if (CAP && !capTok) { E(window.turnstile ? 'أكمل التحقق «أنا إنسان» تحت، ثم اضغط مرة ثانية.' : 'تعذّر تحميل التحقق. تأكد من الإنترنت وحدّث الصفحة.'); return true; } return false; }
+
   function errText(e) {
     const m = String((e && (e.message || e.error_description)) || e || '');
+    if (/captcha/i.test(m)) return 'فشل التحقق «أنا إنسان». أعد التحقق وحاول مرة ثانية.';
     if (/Invalid login credentials/i.test(m)) return 'رقم الجوال أو البريد أو كلمة المرور غير صحيحة.';
     if (/already registered|already exists/i.test(m)) return 'هذا الحساب مسجّل من قبل. ادخل من «تسجيل الدخول».';
     if (/Password should be/i.test(m)) return 'كلمة المرور قصيرة. اكتب 6 أحرف أو أرقام على الأقل.';
@@ -95,11 +115,12 @@
       (note ? '<p class="ok">' + esc(note) + '</p>' : '') +
       '<label for="sbU">رقم الجوال أو البريد الإلكتروني</label><input id="sbU" class="ltr" autocomplete="username" inputmode="email">' +
       '<label for="sbP">كلمة المرور</label><input id="sbP" type="password" autocomplete="current-password">' +
-      '<div class="err" id="sbE" role="alert"></div><button class="go" id="sbGo">دخول</button>' +
+      capHtml() + '<div class="err" id="sbE" role="alert"></div><button class="go" id="sbGo">دخول</button>' +
       '<div style="text-align:center;margin-top:8px"><button class="lnk" id="sbForgot">نسيت كلمة المرور؟</button></div>';
     const go = async () => {
       const u = $('sbU').value.trim(), p = $('sbP').value;
       if (!u || !p) { $('sbE').textContent = 'اكتب بيانات الدخول.'; return; }
+      if (capMissing(t => { $('sbE').textContent = t; })) return;
       $('sbGo').disabled = true; $('sbE').textContent = '';
       try {
         let email = u.toLowerCase();
@@ -107,10 +128,11 @@
           const r = await sb.rpc('login_email', { p: intlPhone(u) });
           email = (r && r.data) || synth(u);
         } else if (!isEmail(u)) throw new Error('اكتب رقم جوال أو بريداً صحيحاً.');
-        const { error } = await sb.auth.signInWithPassword({ email, password: p });
+        const { error } = await sb.auth.signInWithPassword({ email, password: p, options: capOpt() });
         if (error) throw error;
-      } catch (e) { $('sbE').textContent = errText(e); $('sbGo').disabled = false; }
+      } catch (e) { $('sbE').textContent = errText(e); $('sbGo').disabled = false; capReset(); }
     };
+    mountCap();
     $('sbGo').onclick = go; $('sbP').onkeydown = e => { if (e.key === 'Enter') go(); };
     $('sbForgot').onclick = forgotView;
   }
@@ -123,7 +145,8 @@
       '<div class="two"><div><label for="sbP1">كلمة المرور</label><input id="sbP1" type="password" autocomplete="new-password" placeholder="6 على الأقل"></div>' +
       '<div><label for="sbP2">تأكيدها</label><input id="sbP2" type="password" autocomplete="new-password"></div></div>' +
       '<p class="meta">بتسجيلك توافق على شروط الاستخدام وسياسة الخصوصية، وتقدر تقرأها داخل التطبيق.</p>' +
-      '<div class="err" id="sbE" role="alert"></div><button class="go" id="sbGo">إنشاء الحساب</button>';
+      capHtml() + '<div class="err" id="sbE" role="alert"></div><button class="go" id="sbGo">إنشاء الحساب</button>';
+    mountCap();
     $('sbGo').onclick = async () => {
       const name = $('sbN').value.trim(), phone = $('sbPh').value.trim(), em = $('sbEm').value.trim().toLowerCase();
       const p1 = $('sbP1').value, p2 = $('sbP2').value, E = t => { $('sbE').textContent = t; };
@@ -132,14 +155,15 @@
       if (em && !isEmail(em)) return E('البريد الإلكتروني غير صحيح.');
       if (p1.length < 6) return E('كلمة المرور 6 أحرف أو أرقام على الأقل.');
       if (p1 !== p2) return E('كلمتا المرور غير متطابقتين.');
+      if (capMissing(E)) return;
       $('sbGo').disabled = true; E('');
       try {
         const t = await sb.rpc('phone_taken', { p: intlPhone(phone) });
         if (t && t.data === true) { $('sbGo').disabled = false; return E('رقم الجوال مسجّل من قبل. ادخل من «تسجيل الدخول».'); }
-        const { data, error } = await sb.auth.signUp({ email: em || synth(phone), password: p1, options: { data: { name, phone: intlPhone(phone), email: em } } });
+        const { data, error } = await sb.auth.signUp({ email: em || synth(phone), password: p1, options: Object.assign({ data: { name, phone: intlPhone(phone), email: em } }, capOpt()) });
         if (error) throw error;
         if (!data.session) { showAuth('in', 'تم إنشاء الحساب. إذا وصلك بريد تأكيد افتحه، ثم ادخل برقم جوالك.'); return; }
-      } catch (e) { E(errText(e)); $('sbGo').disabled = false; }
+      } catch (e) { E(errText(e)); $('sbGo').disabled = false; capReset(); }
     };
   }
 
@@ -147,16 +171,18 @@
     $('sbBody').innerHTML =
       '<p class="meta">إذا سجّلت بريدك الإلكتروني نرسل لك رابطاً لتعيين كلمة مرور جديدة. وإذا سجّلت برقم الجوال فقط، تواصل مع مسؤول التطبيق ليعيد تعيينها لك.</p>' +
       '<label for="sbFE">البريد الإلكتروني المسجّل</label><input id="sbFE" class="ltr" type="email">' +
-      '<div class="err" id="sbE"></div><button class="go" id="sbGo">أرسل الرابط</button>' +
+      capHtml() + '<div class="err" id="sbE"></div><button class="go" id="sbGo">أرسل الرابط</button>' +
       (CFG.supportWhatsapp ? '<a class="go" style="display:block;text-align:center;text-decoration:none;background:#1F8B4C;margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/' + intlPhone(CFG.supportWhatsapp) + '?text=' + encodeURIComponent('السلام عليكم، نسيت كلمة المرور في تطبيق ' + (CFG.appName || 'عزايم') + '، ورقم جوالي المسجّل: ') + '">سجّلت برقم الجوال؟ تواصل مع الدعم واتساب</a>' : '') +
       '<div style="text-align:center"><button class="lnk" id="sbBack">رجوع</button></div>';
     $('sbBack').onclick = () => showAuth('in');
+    mountCap();
     $('sbGo').onclick = async () => {
       const em = $('sbFE').value.trim().toLowerCase();
       if (!isEmail(em)) { $('sbE').textContent = 'اكتب بريداً صحيحاً.'; return; }
+      if (capMissing(t => { $('sbE').textContent = t; })) return;
       $('sbGo').disabled = true;
-      const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname });
-      if (error) { $('sbE').textContent = errText(error); $('sbGo').disabled = false; return; }
+      const { error } = await sb.auth.resetPasswordForEmail(em, Object.assign({ redirectTo: location.origin + location.pathname }, capOpt()));
+      if (error) { $('sbE').textContent = errText(error); $('sbGo').disabled = false; capReset(); return; }
       showAuth('in', 'إذا كان البريد مسجّلاً بيوصلك رابط خلال دقائق. افتحه من نفس الجهاز.');
     };
   }
@@ -464,7 +490,24 @@
     signOut: async () => { try { await sb.auth.signOut(); } catch (e) { } location.reload(); },
     setPassword: async pw => { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw wrapErr(error); },
     deleteMe: async () => { const { error } = await sb.rpc('delete_my_account'); if (error) throw wrapErr(error); try { await sb.auth.signOut(); } catch (e) { } },
-    updateMeta: async m => { try { await sb.auth.updateUser({ data: m }); } catch (e) { } }
+    updateMeta: async m => { try { await sb.auth.updateUser({ data: m }); } catch (e) { } },
+    // نسخة احتياطية كاملة (للمسؤول فقط؛ الخادم يرفض غيره)
+    backup: async () => {
+      const all = async (table, order) => {
+        const out = []; const step = 1000;
+        for (let from = 0; ; from += step) {
+          const { data, error } = await sb.from(table).select('*').order(order).range(from, from + step - 1);
+          if (error) throw wrapErr(error);
+          out.push(...(data || [])); if (!data || data.length < step) break;
+        }
+        return out;
+      };
+      const res = { app: CFG.appName || 'عزايم', project: CFG.supabaseUrl, at: new Date().toISOString(), tables: {} };
+      res.tables.docs = await all('docs', 'path');
+      res.tables.profiles = await all('profiles', 'id');
+      for (const [t, o] of [['wajibs', 'id'], ['wajib_meta', 'wkey']]) { try { res.tables[t] = await all(t, o); } catch (e) { res.tables[t] = { error: String(e && e.message || e) }; } }
+      return res;
+    }
   };
   window.claude = {
     use: async name => {

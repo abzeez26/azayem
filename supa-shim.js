@@ -504,7 +504,9 @@
       };
       const res = { app: CFG.appName || 'عزايم', project: CFG.supabaseUrl, at: new Date().toISOString(), tables: {} };
       res.tables.docs = await all('docs', 'path');
-      res.tables.profiles = await all('profiles', 'id');
+      { const r = await sb.rpc('admin_profiles');
+        if (!r.error && Array.isArray(r.data)) res.tables.profiles = r.data;
+        else { const { data, error } = await sb.from('profiles').select('id,name').order('id'); res.tables.profiles = error ? { error: String(error.message || error) } : (data || []); } }
       for (const [t, o] of [['wajibs', 'id'], ['wajib_meta', 'wkey']]) { try { res.tables[t] = await all(t, o); } catch (e) { res.tables[t] = { error: String(e && e.message || e) }; } }
       return res;
     }

@@ -8,3 +8,4 @@ slogan: 'كل تفاصيل فرحتك في مكان واحد',
  phoneDomain: 'phone.azayem.app',           // لا تغيّره بعد ما يبدأ الناس يسجّلون
   supportWhatsapp: ''                        // رقم واتساب الدعم يظهر في «نسيت كلمة المرور» مثل: '0551234567' (اختياري)
 };
+turnstileSiteKey: '0x4AAAAAAHAMlMhxjP5rqT9E',

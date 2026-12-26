@@ -392,7 +392,7 @@ details.uperm summary{cursor:pointer;color:var(--gold-ink);font-size:.88rem;marg
 .pm-table td:first-child{text-align:right;padding-inline-start:0}
 .pm-table input{width:20px;height:20px;accent-color:var(--green)}
 .pm-table tr.grp td{background:var(--green-soft);color:var(--green);font-weight:800;text-align:right;padding:6px 8px;border:0}
-.rolepick{display:grid;gap:8px;margin:6px 0}
+.rolepick[hidden]{display:none!important}.rolepick{display:grid;gap:8px;margin:6px 0}
 .rolepick label{display:flex;gap:10px;align-items:center;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--surface)}
 .rolepick label.on{border-color:var(--green);background:var(--green-soft)}
 .rolepick input{width:20px;height:20px;accent-color:var(--green);flex:none}
@@ -2679,7 +2679,12 @@ const brandName = () => [settings.appName || 'عزايم', settings.subtitle].fi
   }
   const cuKind = () => { const b = document.querySelector('#cuKind .on'); return b ? b.dataset.cu : 'phone'; };
   document.addEventListener('click', e => { const b = e.target.closest('#cuKind [data-cu]'); if (b){ b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); } });
-  let gateMode = '';
+  // روابط الدخول: الرابط العادي للعملاء، ?biz لملاك القاعات ومقدّمي الخدمات، ?admin للمسؤول (ما يظهر رابطه لأحد)
+  const ENTRY = (() => { try { const q = new URLSearchParams(location.search); return q.has('admin') ? 'admin' : q.has('biz') ? 'biz' : ''; } catch(e){ return ''; } })();
+  const LINKED = () => !!window.AZAYEM_SUPA || !!ENTRY;
+  const entryMode = () => LINKED() ? (ENTRY || 'client') : '';
+  const linkUrl = q => location.pathname + (q ? '?' + q : '');
+  let gateMode = entryMode();
   function renderGate(){
     const ready = gateReady();
     const r = requestsMap[myId] || rolesMap[myId] || {};
@@ -2690,7 +2695,8 @@ const brandName = () => [settings.appName || 'عزايم', settings.subtitle].fi
     const registered = mode === 'local' || role === 'owner' || !!rolesMap[myId] || !!requestsMap[myId];
     if (role === 'viewer') gateMode = 'client';
     let onbSeen = '1'; try { onbSeen = localStorage.getItem('azayem-onb') || ''; } catch(e){}
-    if (!gateMode && !onbSeen) return onboard(0);
+    if (!gateMode) gateMode = entryMode();
+    if (!onbSeen && (!gateMode || (LINKED() && gateMode === 'client'))) return onboard(0);
     if (!gateMode){
       $('gQ').textContent = 'اختر نوع الدخول';
       $('gRoles').innerHTML = '<button class="g-card" data-gm="client"><span class="g-ico" aria-hidden="true">'+ICON.user+'</span><span><b>دخول العملاء</b><small>احجز مناسبتك، استعرض المناسبات، وادفع مواجيبك</small></span></button>'+
@@ -2703,12 +2709,19 @@ const brandName = () => [settings.appName || 'عزايم', settings.subtitle].fi
     const req = requestsMap[myId], mine = myRoles();
     let last = ''; try { last = localStorage.getItem('azayem-role') || ''; } catch(e){}
     if (gateMode === 'client' && mine.includes('host')){ login('host'); return; }
-    const bizR = mine.filter(k => ['hall','provider','admin'].includes(k));
+    if (gateMode === 'admin'){
+      if (mine.includes('admin')){ login('admin'); return; }
+      $('gQ').textContent = 'دخول المسؤول';
+      $('gRoles').innerHTML = '<div class="note-box">هذا الرابط مخصص لمسؤول النظام، وحسابك ما عنده هذي الصلاحية.</div><a class="btn primary block" href="'+linkUrl('')+'">دخول العملاء</a>';
+      return;
+    }
+    const bizR = mine.filter(k => ['hall','provider'].concat(LINKED() ? [] : ['admin']).includes(k));
     $('gQ').textContent = gateMode === 'biz' ? 'دخول الأعمال والإدارة' : 'ادخل بصفتك';
+    if (gateMode === 'biz' && bizR.length === 1 && LINKED()){ login(bizR[0]); return; }
     if (gateMode === 'biz' && !bizR.length){
       const pend0 = req && req.status === 'pending' ? rolesOf(req).filter(k => ['hall','provider'].includes(k)) : [];
       $('gRoles').innerHTML = (pend0.length ? '<div class="note-box">طلبك لصفة '+pend0.map(k => APP_ROLES[k].t).join(' و')+' قيد المراجعة عند المسؤول.</div>' : '<div class="note-box">حسابك ما فيه صفة مالك قاعة أو مقدّم خدمة حتى الآن.</div>')+
-        (pend0.length ? '' : '<button class="btn primary block" id="gBizReg">سجّل قاعتك أو خدمتك</button>')+'<button class="btn block" data-gm="" style="margin-top:8px">رجوع</button>';
+        (pend0.length ? '' : '<button class="btn primary block" id="gBizReg">سجّل قاعتك أو خدمتك</button>')+(LINKED() ? '<a class="btn block" href="'+linkUrl('')+'" style="margin-top:8px">دخول العملاء</a>' : '<button class="btn block" data-gm="" style="margin-top:8px">رجوع</button>');
       const gb = $('gBizReg'); if (gb) gb.onclick = () => { login('host'); openProfile(); };
       return;
     }
@@ -2717,7 +2730,7 @@ const brandName = () => [settings.appName || 'عزايم', settings.subtitle].fi
     const pend = req && req.status === 'pending' ? rolesOf(req).filter(k => !mine.includes(k)) : [];
     if (pend.length) h += '<div class="note-box">قيد المراجعة: '+pend.map(k => APP_ROLES[k] ? APP_ROLES[k].t : k).join('، ')+'. أول ما يوافق المسؤول تظهر هنا.</div>';
     if (req && req.status === 'rejected') h += '<div class="note-box" style="color:var(--no)">رُفض طلبك الأخير'+(req.reason ? ': '+esc(req.reason) : '')+'.</div>';
-    if (role !== 'viewer') h += '<button class="lnk" data-gm="" style="margin-top:8px">تغيير نوع الدخول</button>';
+    if (role !== 'viewer' && !LINKED()) h += '<button class="lnk" data-gm="" style="margin-top:8px">تغيير نوع الدخول</button>';
     if (SUPA) h += '<button class="lnk" id="gSignOut" style="margin-top:8px;margin-inline-start:16px">تسجيل الخروج من الحساب</button>';
     if (role === 'viewer') h += '<p class="meta">حسابك للاطلاع فقط. اطلب من مسؤول التطبيق يضيفك بإيميلك عشان تقدر تسجّل وتحجز.</p>';
     $('gRoles').innerHTML = h;
@@ -2800,8 +2813,8 @@ const brandName = () => [settings.appName || 'عزايم', settings.subtitle].fi
       '<div class="two"><div><label class="l" for="rqPhone">رقم الجوال</label><input class="f" id="rqPhone" type="tel" inputmode="tel" dir="ltr" style="text-align:right" placeholder="05xxxxxxxx" value="'+esc(SUPA && window.AZAYEM.meta().phone ? '0' + String(window.AZAYEM.meta().phone).replace(/^966/, '') : '')+'"></div>'+
       '<div><label class="l" for="rqEmail">البريد الإلكتروني</label><input class="f" id="rqEmail" type="email" dir="ltr" style="text-align:right" value="'+esc(SUPA ? window.AZAYEM.meta().email || '' : '')+'"></div></div>'+
       (SUPA ? '<p class="meta" style="margin:6px 0 0">أكمل بيانات حسابك عشان نجهّز لك التطبيق.</p>' : credFields())+
-      (gateMode === 'client' ? '' : '<h3 style="margin-bottom:2px">نوع نشاطك</h3><p class="meta" style="margin:0">اختر قاعة أو خدمة أو كلاهما. وحسابك يقدر كمان يحجز ويدفع المواجيب كعميل.</p>')+
-      '<div class="rolepick" id="rgRoles"'+(gateMode === 'client' ? ' hidden' : '')+'>'+REG_ROLES.map(card).join('')+'</div>'+
+      (gateMode !== 'biz' ? '' : '<h3 style="margin-bottom:2px">نوع نشاطك</h3><p class="meta" style="margin:0">اختر قاعة أو خدمة أو كلاهما. وحسابك يقدر كمان يحجز ويدفع المواجيب كعميل.</p>')+
+      '<div class="rolepick" id="rgRoles"'+(gateMode !== 'biz' ? ' hidden' : '')+'>'+REG_ROLES.map(card).join('')+'</div>'+
       '<div class="regsec" id="rgHall" hidden><h4>بيانات المقر ونشاطه التجاري</h4>'+bizHtml('hall', {})+'</div>'+
       '<div class="regsec" id="rgProv" hidden><h4>بيانات مقدّم الخدمة ونشاطه التجاري</h4>'+bizHtml('prov', {})+'</div>'+
       '<div class="regsec"><h4>بيانات الدفع والاستلام</h4><p class="meta" style="margin:2px 0">خاصة بك، وما يطلع عليها غيرك.</p>'+
@@ -2815,7 +2828,7 @@ const brandName = () => [settings.appName || 'عزايم', settings.subtitle].fi
       $('rgRoles').querySelectorAll('label').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
     };
     $('rgRoles').onchange = sync; sync();
-    $('gRoles').querySelector('.box').insertAdjacentHTML('beforeend', '<button class="lnk" data-gm="" style="margin-top:8px">تغيير نوع الدخول</button>');
+    $('gRoles').querySelector('.box').insertAdjacentHTML('beforeend', LINKED() ? (gateMode === 'client' ? '<a class="lnk" href="'+linkUrl('biz')+'" style="margin-top:8px;display:inline-block">صاحب قاعة أو مقر أو مقدّم خدمة؟ سجّل من هنا</a>' : gateMode === 'biz' ? '<a class="lnk" href="'+linkUrl('')+'" style="margin-top:8px;display:inline-block">تسجيل كعميل فقط</a>' : '') : '<button class="lnk" data-gm="" style="margin-top:8px">تغيير نوع الدخول</button>');
     $('rqSend').onclick = async () => {
       const err = t => { $('rqErr').textContent = t; };
       if (gateMode === 'biz' && ![...$('rgRoles').querySelectorAll('input:checked')].some(c => c.dataset.rg !== 'host')) return err('اختر قاعة أو مقدّم خدمة.');
@@ -3298,7 +3311,7 @@ const brandName = () => [settings.appName || 'عزايم', settings.subtitle].fi
   }
   function logout(full){
     if (full && SUPA){ try { localStorage.removeItem('azayem-role'); sessionStorage.removeItem('azayem-role'); } catch(e){} window.AZAYEM.signOut(); return; }
-    gateMode = '';
+    gateMode = entryMode();
     if (full){ try { sessionStorage.removeItem(authKey()); localStorage.removeItem(authKey()); } catch(e){} }
     appRole = null; try { sessionStorage.removeItem('azayem-role'); localStorage.removeItem('azayem-role'); } catch(e){}
     closeSheet(); $('gate').hidden = false; renderGate();

@@ -90,6 +90,9 @@
   #sbAuth .meta{color:#6B6F68;font-size:.85rem;line-height:1.7}
   #sbAuth .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}`;
 
+  // نوع الدخول من الرابط: ?biz لملاك القاعات ومقدّمي الخدمات، ?admin للمسؤول، وبدونها للعملاء
+  const ENTRY = (() => { try { const q = new URLSearchParams(location.search); return q.has('admin') ? 'admin' : q.has('biz') ? 'biz' : ''; } catch (e) { return ''; } })();
+  const ENTRY_T = { biz: 'دخول ملاك القاعات والمقرات ومقدّمي الخدمات', admin: 'دخول مسؤول النظام' };
   function shell(inner) {
     let el = document.getElementById('sbAuth');
     if (!el) {
@@ -97,7 +100,8 @@
       el = document.createElement('div'); el.id = 'sbAuth'; document.body.appendChild(el);
     }
     const name = CFG.appName || 'عزايم';
-    el.innerHTML = '<div class="card"><h1>' + esc(name) + '</h1><p class="sub">' + esc(CFG.slogan || 'تنظيم المناسبات والحجوزات والمواجيب') + '</p>' + inner + '</div>';
+    el.innerHTML = '<div class="card"><h1>' + esc(name) + '</h1><p class="sub">' + esc(CFG.slogan || 'تنظيم المناسبات والحجوزات والمواجيب') + '</p>' + (ENTRY_T[ENTRY] ? '<p class="ok" style="text-align:center;margin:0 0 12px">' + ENTRY_T[ENTRY] + '</p>' : '') + inner +
+      (ENTRY === '' ? '<p style="text-align:center;margin:16px 0 0;font-size:14px"><a href="?biz" style="color:inherit">صاحب قاعة أو مقر أو مقدّم خدمة؟ ادخل من هنا</a></p>' : ENTRY === 'biz' ? '<p style="text-align:center;margin:16px 0 0;font-size:14px"><a href="' + location.pathname + '" style="color:inherit">دخول العملاء</a></p>' : '') + '</div>';
     return el;
   }
   function fatal(msg) { shell('<p class="err" style="text-align:center">' + esc(msg) + '</p>'); }
@@ -485,7 +489,8 @@
 
   // ---------- واجهة للتطبيق ----------
   window.AZAYEM = {
-    meta: () => (session && session.user && session.user.user_metadata) || {},
+    meta: () => { const m = Object.assign({}, (session && session.user && session.user.user_metadata) || {}); if (/@phone\.(rahaba|azayem)\.app$/i.test(m.email || '')) m.email = ''; return m; },
+    entry: () => ENTRY,
     loginId: () => { const u = session && session.user; if (!u) return ''; return u.email && !u.email.endsWith('@' + PHONE_DOMAIN) && !/@phone\.(rahaba|azayem)\.app$/.test(u.email) ? u.email : ((u.user_metadata && u.user_metadata.phone) || ''); },
     signOut: async () => { try { await sb.auth.signOut(); } catch (e) { } location.reload(); },
     setPassword: async pw => { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw wrapErr(error); },

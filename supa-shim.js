@@ -36,7 +36,7 @@
   const clone = v => v == null ? v : JSON.parse(JSON.stringify(v));
   // ===== التحقق من أن المستخدم إنسان (Cloudflare Turnstile) — يشتغل فقط إذا حطيت turnstileSiteKey في config.js
   const CAP = String(CFG.turnstileSiteKey || '').trim();
-  let capTok = '', capId = null, capLoad = null;
+  let capTok = '', capId = null, capLoad = null, capPrev = null;
   function loadCap() {
     if (!CAP || window.turnstile) return Promise.resolve();
     if (!capLoad) capLoad = new Promise(res => { const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true; s.onload = res; s.onerror = res; document.head.appendChild(s); });
@@ -47,7 +47,18 @@
     capTok = ''; capId = null; if (!CAP) return;
     await loadCap(); const el = document.getElementById('sbCap');
     if (!el || !window.turnstile) return;
-    try { capId = window.turnstile.render(el, { sitekey: CAP, language: 'ar', callback: t => { capTok = t; }, 'expired-callback': () => { capTok = ''; }, 'error-callback': () => { capTok = ''; } }); } catch (e) { }
+    // إذا فيه تحقق قديم من شاشة سابقة نشيله، عشان ما يتعارض مع الجديد
+    if (capPrev !== null) { try { window.turnstile.remove(capPrev); } catch (e) { } capPrev = null; }
+    let fails = 0;
+    try {
+      capId = window.turnstile.render(el, {
+        sitekey: CAP, language: 'ar', retry: 'auto', 'refresh-expired': 'auto',
+        callback: t => { capTok = t; fails = 0; },
+        'expired-callback': () => { capTok = ''; },
+        'error-callback': () => { capTok = ''; if (++fails <= 3) setTimeout(() => { try { window.turnstile.reset(capId); } catch (e) { } }, 1500); return true; }
+      });
+      capPrev = capId;
+    } catch (e) { }
   }
   const capOpt = () => CAP ? { captchaToken: capTok } : {};
   function capReset() { capTok = ''; try { if (capId !== null && window.turnstile) window.turnstile.reset(capId); } catch (e) { } }

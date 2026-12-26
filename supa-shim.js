@@ -71,6 +71,13 @@
 
   const CSS = `
   #sbAuth{position:fixed;inset:0;z-index:9999;background:var(--bg,#F6F3EC);overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:28px 16px;direction:rtl;font-family:Tajawal,system-ui,sans-serif}
+  #sbAuth .ets{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 16px}
+  #sbAuth .et{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:14px 8px 12px;border:1.5px solid #E6E0D2;border-radius:16px;color:#555;text-decoration:none;background:#FBFAF6;transition:.15s}
+  #sbAuth .et .ei{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#EFEBDF;color:var(--green,#1F4D3A)}
+  #sbAuth .et b{font-size:.98rem;color:#222}
+  #sbAuth .et small{font-size:.78rem;color:#888;line-height:1.4}
+  #sbAuth .et.on{border-color:var(--green,#1F4D3A);background:#fff;box-shadow:0 4px 14px rgba(31,77,58,.12)}
+  #sbAuth .et.on .ei{background:var(--green,#1F4D3A);color:#fff}
   #sbAuth .card{width:100%;max-width:420px;background:#fff;border:1px solid #E6E0D2;border-radius:20px;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.06)}
   #sbAuth h1{margin:0 0 4px;font-size:1.6rem;color:var(--green,#1F4D3A);text-align:center}
   #sbAuth .sub{margin:0 0 16px;text-align:center;color:#6B6F68;font-size:.92rem}
@@ -93,6 +100,15 @@
   // نوع الدخول من الرابط: ?biz لملاك القاعات ومقدّمي الخدمات، ?admin للمسؤول، وبدونها للعملاء
   const ENTRY = (() => { try { const q = new URLSearchParams(location.search); return q.has('admin') ? 'admin' : q.has('biz') ? 'biz' : ''; } catch (e) { return ''; } })();
   const ENTRY_T = { biz: 'دخول ملاك القاعات والمقرات ومقدّمي الخدمات', admin: 'دخول مسؤول النظام' };
+  // أيقونات اختيار نوع الحساب (العملاء / الأعمال). المسؤول ما له أيقونة، يدخل من رابطه الخاص
+  const IC_USER = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>';
+  const IC_BIZ = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/><path d="M9 11h.01M15 11h.01"/></svg>';
+  function entryTiles() {
+    const t = (on, href, ic, title, sub) => '<a class="et' + (on ? ' on' : '') + '" href="' + href + '"' + (on ? ' aria-current="page"' : '') + '><span class="ei">' + ic + '</span><b>' + title + '</b><small>' + sub + '</small></a>';
+    return '<div class="ets">' +
+      t(ENTRY === '', location.pathname, IC_USER, 'عميل', 'احجز مناسبتك وادفع مواجيبك') +
+      t(ENTRY === 'biz', location.pathname + '?biz', IC_BIZ, 'قاعة أو مقدّم خدمة', 'سجّل مقرّك أو خدمتك') + '</div>';
+  }
   function shell(inner) {
     let el = document.getElementById('sbAuth');
     if (!el) {
@@ -100,8 +116,7 @@
       el = document.createElement('div'); el.id = 'sbAuth'; document.body.appendChild(el);
     }
     const name = CFG.appName || 'عزايم';
-    el.innerHTML = '<div class="card"><h1>' + esc(name) + '</h1><p class="sub">' + esc(CFG.slogan || 'تنظيم المناسبات والحجوزات والمواجيب') + '</p>' + (ENTRY_T[ENTRY] ? '<p class="ok" style="text-align:center;margin:0 0 12px">' + ENTRY_T[ENTRY] + '</p>' : '') + inner +
-      (ENTRY === '' ? '<p style="text-align:center;margin:16px 0 0;font-size:14px"><a href="?biz" style="color:inherit">صاحب قاعة أو مقر أو مقدّم خدمة؟ ادخل من هنا</a></p>' : ENTRY === 'biz' ? '<p style="text-align:center;margin:16px 0 0;font-size:14px"><a href="' + location.pathname + '" style="color:inherit">دخول العملاء</a></p>' : '') + '</div>';
+    el.innerHTML = '<div class="card"><h1>' + esc(name) + '</h1><p class="sub">' + esc(CFG.slogan || 'تنظيم المناسبات والحجوزات والمواجيب') + '</p>' + (ENTRY === 'admin' ? '<p class="ok" style="text-align:center;margin:0 0 12px">' + ENTRY_T.admin + '</p>' : entryTiles()) + inner + '</div>';
     return el;
   }
   function fatal(msg) { shell('<p class="err" style="text-align:center">' + esc(msg) + '</p>'); }
